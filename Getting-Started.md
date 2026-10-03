@@ -134,19 +134,16 @@ If you're adding Valthorne to an existing Maven project, merge the dependency, J
 
 ## 3. Create the application
 
-Both build tools look for Java source files under `src/main/java`. Create that directory and add a file named `MyGame.java`:
+Both build tools look for Java source files under `src/main/java`. Create that directory and add a file named `MyGame.java`. This is the shared application skeleton used by the other wiki pages:
 
 ```java
 import valthorne.Application;
 import valthorne.JGL;
-import valthorne.Keyboard;
 import valthorne.Window;
 import valthorne.graphics.Color;
 
 /**
- * A first Valthorne application with a navy background and simple held-key
- * input. Hold Space for black; press Escape to close through normal cleanup.
- * JGL manages updates, rendering, and shutdown on the main application thread.
+ * Opens a window and clears it to navy each frame.
  */
 public final class MyGame implements Application {
 
@@ -157,8 +154,7 @@ public final class MyGame implements Application {
      */
     public static void main(String[] args) {
         /*
-         * Start the application on the main thread so window creation and
-         * the rendering loop share the same thread.
+         * Window creation and rendering share the application's main thread.
          */
         JGL.init(new MyGame(), "My Valthorne Game", 1280, 720);
     }
@@ -170,12 +166,12 @@ public final class MyGame implements Application {
 
     @Override
     public void update(float delta) {
-        if (Keyboard.isKeyDown(Keyboard.ESCAPE)) Window.requestClose();
+        // Update your game here.
     }
 
     @Override
     public void render() {
-        Window.clear(Keyboard.isKeyDown(Keyboard.SPACE) ? Color.BLACK : Color.NAVY);
+        Window.clear(Color.NAVY);
     }
 
     @Override
@@ -184,8 +180,6 @@ public final class MyGame implements Application {
     }
 }
 ```
-
-`Keyboard.isKeyDown(...)` reads held input after JGL processes native events. The Space action is continuous, so polling fits it. Escape requests normal shutdown; holding it briefly can request closing more than once without creating multiple cleanup calls. Use release events for toggles that must happen once per action, as shown on the input page.
 
 `Application` defines the four callbacks Valthorne uses to run your game. Passing `new MyGame()` to `JGL.init` gives it the application to run. The remaining arguments set the window title and its initial width and height.
 
@@ -247,7 +241,7 @@ The classpath contains your compiled application and its downloaded libraries. W
 
 Import the project using its Gradle or Maven build file, let dependency synchronization finish, and run the `main` method in `MyGame`. Use JDK 25 for the run configuration. On macOS, add `-XstartOnFirstThread` to the **VM options** when running the class directly.
 
-You should see a 1280 × 720 window titled **My Valthorne Game** with a navy background. Hold Space to turn it black, then release Space to return to navy. Press Escape or close the window to end the application through normal cleanup. This gives you a visible input check before adding images or other resources.
+You should see a 1280 × 720 window titled **My Valthorne Game** with a navy background. Close the window to finish the application and run cleanup.
 
 ## 5. Understand the application lifecycle
 

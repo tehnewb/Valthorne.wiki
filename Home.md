@@ -45,7 +45,7 @@ Layouts handle positioning and sizing, and [themes](https://github.com/tehnewb/V
 
 ### Sound and music
 
-[Audio](https://github.com/tehnewb/Valthorne/tree/main/src/main/java/valthorne/audio) supports WAV, OGG, and MP3, with both buffered and streaming playback. You can play short effects or longer music tracks, adjust volume, loop playback, pause, and seek. Ambient sound areas let a sound fade as the listener moves away from a place in the world.
+[Audio](Audio) supports WAV, OGG, and MP3, with both buffered and streaming playback. You can play short effects or longer music tracks, adjust volume, loop playback, pause, and seek. Ambient sound areas let a sound fade as the listener moves away from a place in the world.
 
 ### Game behavior and resources
 
