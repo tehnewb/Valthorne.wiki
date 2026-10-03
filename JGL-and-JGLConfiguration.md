@@ -484,4 +484,4 @@ The public methods above are the application-facing API. For readers following t
 
 For exact implementation details, see [JGL](https://github.com/tehnewb/Valthorne/blob/main/src/main/java/valthorne/JGL.java), [JGLConfiguration](https://github.com/tehnewb/Valthorne/blob/main/src/main/java/valthorne/JGLConfiguration.java), [Window](https://github.com/tehnewb/Valthorne/blob/main/src/main/java/valthorne/Window.java), and [EventPublisher](https://github.com/tehnewb/Valthorne/blob/main/src/main/java/valthorne/event/EventPublisher.java).
 
-[← Getting Started](Getting-Started) · [Introduction](Home)
+[← Getting Started](Getting-Started) · [Window →](Window)

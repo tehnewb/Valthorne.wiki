@@ -3,3 +3,4 @@
 1. [Introduction](Home)
 2. [Getting Started](Getting-Started)
 3. [JGL and JGLConfiguration](JGL-and-JGLConfiguration)
+4. [Window](Window)
