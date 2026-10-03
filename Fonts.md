@@ -1,4 +1,4 @@
-[← Maps](Maps) · [Introduction →](Home)
+[← Maps](Maps) · [Animation →](Animation)
 
 Valthorne offers two text renderers. **`Font`** bakes characters into a bitmap texture at a chosen pixel height. **`SlugFont`** stores glyph curves and evaluates their coverage while drawing. Both draw inside a `TextureBatch`; choose bitmap text for a known display size, or Slug when text needs to remain clear across changing sizes and zoom.
 
@@ -254,4 +254,4 @@ This highlights the first five UTF-16 character positions in gold and keeps late
 
 Source packages: [bitmap fonts](https://github.com/tehnewb/Valthorne/tree/main/src/main/java/valthorne/graphics/font) and [Slug fonts](https://github.com/tehnewb/Valthorne/tree/main/src/main/java/valthorne/graphics/font/slug). These links show the current repository; this page's snippets are checked against the released 1.0.0.0 artifact.
 
-[← Maps](Maps) · [Introduction →](Home)
+[← Maps](Maps) · [Animation →](Animation)
