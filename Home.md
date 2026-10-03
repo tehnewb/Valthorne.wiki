@@ -4,11 +4,11 @@
 
 ## What is Valthorne?
 
-Valthorne is an open-source Java library for making 2D desktop games. It provides graphics, audio, input, user interfaces, and tools for organizing game behavior. You write the rules of your game and use Valthorne to handle the common work around them: opening a window, drawing a level, playing a sound, or responding to a button press.
+Valthorne is an open-source Java library for making 2D desktop games. It provides graphics, audio, input, user interfaces, and tools for organizing game behavior. You write the rules of your game and use Valthorne to handle the common work around them: opening a [window](Window), drawing a level, playing a sound, or responding to a button press.
 
 The library targets Windows, macOS, and Linux and uses Java 25. It can be used for platformers, top-down games, puzzles, and other 2D projects. Its interface controls are also useful for building tools to go with a game, such as a resource browser or a settings editor.
 
-To set up a project and open your first window, follow [Getting Started](Getting-Started).
+To set up a project and open your first window, follow [Getting Started](Getting-Started). The [application setup guide](JGL-and-JGLConfiguration) explains how to configure and run your game.
 
 - [Where Valthorne fits](#where-valthorne-fits)
 - [What it offers](#what-it-offers)
@@ -49,9 +49,9 @@ Layouts handle positioning and sizing, and [themes](UI) keep controls visually c
 
 ### Game behavior and resources
 
-[Scenes](https://github.com/tehnewb/Valthorne/tree/main/src/main/java/valthorne/scene) help organize menus, levels, and other screens. [Timers](Tick) handle delays and repeating actions. [State-based behavior](StateMachine) lets you describe changes such as an enemy switching from patrolling to chasing. Keyboard, mouse, and [event handling](https://github.com/tehnewb/Valthorne/tree/main/src/main/java/valthorne/event) connect these systems to player actions.
+Scenes help organize menus, levels, and other screens. [Timers](Tick) handle delays and repeating actions. [State-based behavior](StateMachine) lets you describe changes such as an enemy switching from patrolling to chasing. [Keyboard and mouse input](Mouse-and-Keyboard) and [event handling](Events) connect these systems to player actions.
 
-[Asset loading](https://github.com/tehnewb/Valthorne/tree/main/src/main/java/valthorne/asset) supports background work, caching, and progress reporting for images, fonts, sounds, and maps. There are also tools for [working with files](https://github.com/tehnewb/Valthorne/tree/main/src/main/java/valthorne/io/file), [storing game properties](PropertySet), and [compressing data](https://github.com/tehnewb/Valthorne/tree/main/src/main/java/valthorne/compression).
+[Asset loading](Assets) supports background work, caching, and progress reporting for images, fonts, sounds, and maps. There are also tools for working with files, [storing game properties](PropertySet), and compressing data.
 
 ## Performance and control
 
