@@ -39,9 +39,9 @@ You can load maps made in [Tiled](Maps) and [LDtk](Maps), draw their tile layers
 
 ### Menus and interfaces
 
-The [interface system](https://github.com/tehnewb/Valthorne/tree/main/src/main/java/valthorne/ui) includes the controls you would expect for game menus: buttons, text fields, sliders, checkboxes, progress bars, and tooltips. It also has tables, trees, scrolling lists, color pickers, file browsers, and movable windows for more involved interfaces.
+The [interface system](UI) includes the controls you would expect for game menus: buttons, text fields, sliders, checkboxes, progress bars, and tooltips. It also has tables, trees, scrolling lists, color pickers, file browsers, and movable windows for more involved interfaces.
 
-Layouts handle positioning and sizing, and [themes](https://github.com/tehnewb/Valthorne/tree/main/src/main/java/valthorne/ui/theme) keep controls visually consistent. Keyboard navigation, focus, text selection, clipboard operations, and dragging are handled by the interface tools.
+Layouts handle positioning and sizing, and [themes](UI) keep controls visually consistent. Keyboard navigation, focus, text selection, clipboard operations, and dragging are handled by the interface tools.
 
 ### Sound and music
 
