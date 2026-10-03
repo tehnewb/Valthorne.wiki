@@ -1,4 +1,4 @@
-[← Particles](Particles) · [Introduction →](Home)
+[← Particles](Particles) · [Maps →](Maps)
 
 A shader changes how geometry and images appear when drawn. Start with a built-in sprite effect; write GLSL only when you need a different result. These examples use **Valthorne 1.0.0.0** and extend `MyGame` from [Getting Started](Getting-Started#3-create-the-application).
 
@@ -376,4 +376,4 @@ If output looks wrong, check that the intended shader is bound, its vertex layou
 
 [Shader package](https://github.com/tehnewb/Valthorne/tree/main/src/main/java/valthorne/graphics/shader)
 
-[← Particles](Particles) · [Introduction →](Home)
+[← Particles](Particles) · [Maps →](Maps)
