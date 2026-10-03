@@ -49,7 +49,7 @@ Layouts handle positioning and sizing, and [themes](UI) keep controls visually c
 
 ### Game behavior and resources
 
-[Scenes](https://github.com/tehnewb/Valthorne/tree/main/src/main/java/valthorne/scene) help organize menus, levels, and other screens. [Timers](Tick) handle delays and repeating actions. [State-based behavior](https://github.com/tehnewb/Valthorne/tree/main/src/main/java/valthorne/state) lets you describe changes such as an enemy switching from patrolling to chasing. Keyboard, mouse, and [event handling](https://github.com/tehnewb/Valthorne/tree/main/src/main/java/valthorne/event) connect these systems to player actions.
+[Scenes](https://github.com/tehnewb/Valthorne/tree/main/src/main/java/valthorne/scene) help organize menus, levels, and other screens. [Timers](Tick) handle delays and repeating actions. [State-based behavior](StateMachine) lets you describe changes such as an enemy switching from patrolling to chasing. Keyboard, mouse, and [event handling](https://github.com/tehnewb/Valthorne/tree/main/src/main/java/valthorne/event) connect these systems to player actions.
 
 [Asset loading](https://github.com/tehnewb/Valthorne/tree/main/src/main/java/valthorne/asset) supports background work, caching, and progress reporting for images, fonts, sounds, and maps. There are also tools for [working with files](https://github.com/tehnewb/Valthorne/tree/main/src/main/java/valthorne/io/file), [storing game properties](PropertySet), and [compressing data](https://github.com/tehnewb/Valthorne/tree/main/src/main/java/valthorne/compression).
 
