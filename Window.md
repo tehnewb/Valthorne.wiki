@@ -4,22 +4,31 @@ Examples target **Valthorne 1.0.0.0**. JGL creates the window before your applic
 
 ## Start with a window you can resize
 
-Save this as `WindowExample.java`. Resizing updates the title with the content dimensions. This class is the starting point for the later snippets.
+Save this as `WindowExample.java`. Resize it by dragging an edge, or release 1 for 960 × 540 and 2 for 1280 × 720. Release V to toggle VSync and Escape to exit. The title displays the content dimensions and current presentation preference. A 640 × 360 minimum keeps the example usable. This class is the starting point for the later snippets.
 
 ```java
 import valthorne.Application;
 import valthorne.JGL;
 import valthorne.JGLConfiguration;
+import valthorne.Keyboard;
+import valthorne.SwapInterval;
 import valthorne.Window;
+import valthorne.event.EventHandler;
+import valthorne.event.EventTypes;
+import valthorne.event.events.KeyReleaseEvent;
 import valthorne.event.listeners.WindowResizeListener;
 import valthorne.graphics.Color;
 
+import static org.lwjgl.glfw.GLFW.GLFW_DONT_CARE;
+
 /**
- * Displays the active content dimensions as the window is resized.
- * JGL owns the native window; this application owns its resize subscription.
+ * Displays content dimensions and VSync state while allowing two size presets.
+ * Release 1 or 2 to request a preset, V to toggle VSync, or Escape to close.
+ * JGL owns the window; this application owns its input and resize subscriptions.
  */
 public final class WindowExample implements Application {
     private final WindowResizeListener resizeListener = event -> updateTitle(event.getNewWidth(), event.getNewHeight()); // Retained listener identity.
+    private final EventHandler<KeyReleaseEvent> settingsKeys = this::applyWindowAction; // Retained release handler avoids repeat toggles.
 
     /**
      * Runs the example on the process main thread.
@@ -39,7 +48,9 @@ public final class WindowExample implements Application {
 
     @Override
     public void init() {
+        Window.setSizeLimits(640, 360, GLFW_DONT_CARE, GLFW_DONT_CARE);
         Window.addWindowResizeListener(resizeListener);
+        JGL.subscribe(EventTypes.KEY_RELEASE, settingsKeys);
         updateTitle(Window.getWidth(), Window.getHeight());
     }
 
@@ -56,6 +67,7 @@ public final class WindowExample implements Application {
 
     @Override
     public void dispose() {
+        JGL.unsubscribe(EventTypes.KEY_RELEASE, settingsKeys);
         Window.removeWindowResizeListener(resizeListener);
     }
 
@@ -66,12 +78,33 @@ public final class WindowExample implements Application {
      * @param height current logical height
      */
     private void updateTitle(int width, int height) {
-        Window.setTitle("Window Example - " + width + " x " + height);
+        Window.setTitle("Window Example - " + width + " x " + height + " - VSync " + Window.getSwapInterval());
+    }
+
+    /**
+     * Applies one deliberate size, presentation, or exit action on key release.
+     * Native resize events update the title when a requested size takes effect.
+     *
+     * @param event key release delivered on the application thread
+     */
+    private void applyWindowAction(KeyReleaseEvent event) {
+        switch (event.getKey()) {
+            case Keyboard.KEY_1 -> Window.setSize(960, 540);
+            case Keyboard.KEY_2 -> Window.setSize(1280, 720);
+            case Keyboard.V -> {
+                boolean enabled = Window.getSwapInterval() == SwapInterval.VSYNC;
+                Window.setSwapInterval(enabled ? SwapInterval.OFF : SwapInterval.VSYNC);
+                updateTitle(Window.getWidth(), Window.getHeight());
+            }
+            case Keyboard.ESCAPE -> Window.requestClose();
+        }
     }
 }
 ```
 
 Use the [Getting Started](Getting-Started) launch instructions with `WindowExample` as the main class. On macOS, retain `-XstartOnFirstThread`. Do not call `Window.init(...)` yourself inside an application callback: JGL has already created the window.
+
+Size presets request native changes; the retained resize listener updates the title after the cache changes. VSync toggles on release so a held key does not repeatedly flip it. The cached preference shown in the title does not verify driver behavior. The two subscriptions are removed by identity during cleanup.
 
 Later snippets are alternatives or additions to this class. Put fields at the top, imports above the class, and merge callback bodies when combining examples.
 
@@ -375,20 +408,29 @@ These values describe the actual created context, which is useful after automati
 
 ## Draw across the actual framebuffer on a high-DPI display
 
-Window content dimensions and framebuffer pixel dimensions can differ. If your renderer needs a pixel-correct viewport, add this import:
+Window content dimensions and framebuffer pixel dimensions can differ. If your renderer needs a pixel-correct viewport, add these imports:
 
 ```java
+import org.lwjgl.BufferUtils;
+import java.nio.IntBuffer;
+
+import static org.lwjgl.glfw.GLFW.glfwGetFramebufferSize;
 import static org.lwjgl.opengl.GL11.glViewport;
 ```
 
-Replace `render()` with this simple default-framebuffer example:
+Add two reusable fields, then replace `render()` with this default-framebuffer example:
 
 ```java
+private final IntBuffer framebufferWidth = BufferUtils.createIntBuffer(1); // Reused native framebuffer-width output.
+private final IntBuffer framebufferHeight = BufferUtils.createIntBuffer(1); // Reused native framebuffer-height output.
+
 @Override
 public void render() {
-    int[] pixels = Window.getFramebufferSize();
-    if (pixels[0] <= 0 || pixels[1] <= 0) return;
-    glViewport(0, 0, pixels[0], pixels[1]);
+    glfwGetFramebufferSize(Window.getAddress(), framebufferWidth, framebufferHeight);
+    int width = framebufferWidth.get(0);
+    int height = framebufferHeight.get(0);
+    if (width <= 0 || height <= 0) return;
+    glViewport(0, 0, width, height);
     Window.clear(Color.NAVY);
     // Draw using your logical projection across the pixel-sized viewport.
 }
@@ -396,7 +438,7 @@ public void render() {
 
 This sets the viewport after the engine's logical-size callback has run. Keep logical dimensions for layout while using pixel dimensions for the drawable surface. If another framebuffer is bound, use that target's dimensions instead.
 
-The snippet queries each frame to catch scale changes even without a logical resize, but `getFramebufferSize()` allocates an array each call. A production renderer can use an owned framebuffer-size integration and reusable storage. The engine-level improvement is tracked in [issue #4](https://github.com/tehnewb/Valthorne/issues/4). See GLFW's [framebuffer sizing guide](https://www.glfw.org/docs/latest/window_guide.html#window_fbsize) for the coordinate distinction.
+The native query catches scale changes even without a logical resize. Both tiny output buffers are created once, avoiding the array allocated by `Window.getFramebufferSize()` on every call. GLFW's buffer overload writes at the current buffer position without advancing it; absolute reads keep both outputs reusable. Do not replace the engine's owned callbacks to install this workaround. An engine-owned framebuffer-size callback would avoid repeated polling; that improvement is tracked in [issue #4](https://github.com/tehnewb/Valthorne/issues/4). See GLFW's [framebuffer sizing guide](https://www.glfw.org/docs/latest/window_guide.html#window_fbsize) for the coordinate distinction.
 
 ## Keep a fixed world height as the window changes shape
 
@@ -428,7 +470,8 @@ private void updateCamera(int width, int height) {
     if (width <= 0 || height <= 0) return;
     float worldHeight = 100f;
     float worldWidth = worldHeight * width / height;
-    cameraProjection.setOrtho(0f, worldWidth, 0f, worldHeight, -1f, 1f).get(cameraValues);
+    cameraProjection.setOrtho(0f, worldWidth, 0f, worldHeight, -1f, 1f)
+            .get(cameraValues);
     Window.setProjectionMatrix(cameraValues);
 }
 ```
@@ -449,7 +492,8 @@ private final Matrix4f hudMatrix = new Matrix4f(); // Matrix used to prepare the
  */
 private void drawHudPass() {
     if (Window.getWidth() <= 0 || Window.getHeight() <= 0) return;
-    hudMatrix.setOrtho(0f, Window.getWidth(), 0f, Window.getHeight(), -1f, 1f).get(hudProjection);
+    hudMatrix.setOrtho(0f, Window.getWidth(), 0f, Window.getHeight(), -1f, 1f)
+            .get(hudProjection);
     Window.copyProjectionMatrix(savedProjection);
     try {
         Window.setProjectionMatrix(hudProjection);

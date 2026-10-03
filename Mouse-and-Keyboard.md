@@ -98,6 +98,157 @@ flowchart LR
 
 Normal native events run on the application thread. These global caches are not a cross-thread input snapshot. Copy values if background work needs them, and never retain reusable key/mouse event objects as history.
 
+## Try movement and dragging in a complete scene
+
+For an example that draws the state it updates, save a square PNG at `assets/player.png` in your working directory. Save the following as `MovementExample.java` and select it as your main class. This is a separate application, not extra callbacks to paste into `InputExample`:
+
+```java
+import valthorne.Application;
+import valthorne.JGL;
+import valthorne.JGLConfiguration;
+import valthorne.Keyboard;
+import valthorne.Mouse;
+import valthorne.Window;
+import valthorne.event.EventHandler;
+import valthorne.event.EventTypes;
+import valthorne.event.events.KeyReleaseEvent;
+import valthorne.event.events.MouseDragEvent;
+import valthorne.event.events.MousePressEvent;
+import valthorne.event.events.MouseReleaseEvent;
+import valthorne.event.events.WindowFocusEvent;
+import valthorne.graphics.Color;
+import valthorne.graphics.texture.Texture;
+import valthorne.graphics.texture.TextureBatch;
+
+/**
+ * Displays a sprite controlled by held WASD keys or left-button dragging.
+ * Movement uses logical window units and seconds. Mouse deltas preserve the
+ * grab offset. Focus loss cancels this application's drag state. The batch and
+ * texture are allocated once after context creation and released on that thread.
+ * Requires a local assets/player.png; normal frames create no Java draw objects.
+ */
+public final class MovementExample implements Application {
+    private TextureBatch batch; // Reusable application-owned rendering batch.
+    private Texture player; // Owned texture and decoded pixels loaded in init.
+    private float playerX = 100f; // Left edge of the 64-unit player sprite.
+    private float playerY = 100f; // Bottom edge of the player sprite.
+    private boolean dragging; // Whether this application captured a left-button drag.
+    private boolean focused = true; // Whether gameplay input is accepted.
+    private final EventHandler<KeyReleaseEvent> exitHandler = event -> {
+        if (event.getKey() == Keyboard.ESCAPE) Window.requestClose();
+    }; // One exit action per Escape release.
+    private final EventHandler<MousePressEvent> dragStart = event -> {
+        if (event.getButton() != Mouse.LEFT) return;
+        dragging = event.getX() >= playerX && event.getX() < playerX + 64f
+                && event.getY() >= playerY && event.getY() < playerY + 64f;
+    }; // Captures only a press inside the drawn sprite.
+    private final EventHandler<MouseDragEvent> dragMove = event -> {
+        if (!dragging || event.getButton() != Mouse.LEFT) return;
+        playerX += event.getDeltaX();
+        playerY += event.getDeltaY();
+        clampPlayer();
+    }; // Applies one matching drag route without snapping to the pointer.
+    private final EventHandler<MouseReleaseEvent> dragEnd = event -> {
+        if (event.getButton() == Mouse.LEFT) dragging = false;
+    }; // Releases application capture independently of native button state.
+    private final EventHandler<WindowFocusEvent> focusHandler = event -> {
+        focused = event.isFocused();
+        if (!focused) dragging = false;
+    }; // Cancels custom capture when activation changes.
+
+    /**
+     * Opens the interactive sprite example on the process main thread.
+     *
+     * @param args unused command-line arguments
+     */
+    public static void main(String[] args) {
+        /*
+         * Create graphics resources only after JGL establishes the context.
+         * Audio is unnecessary for this sprite interaction example.
+         */
+        JGLConfiguration config = JGLConfiguration.defaults()
+                .title("WASD or drag the sprite - Shift to sprint - Escape to exit")
+                .size(960, 540)
+                .audioEnabled(false);
+        JGL.init(new MovementExample(), config);
+    }
+
+    @Override
+    public void init() {
+        player = new Texture("assets/player.png");
+        try {
+            batch = new TextureBatch(16);
+            JGL.subscribe(EventTypes.KEY_RELEASE, exitHandler);
+            JGL.subscribe(EventTypes.MOUSE_PRESS, dragStart);
+            JGL.subscribe(EventTypes.MOUSE_DRAG, dragMove);
+            JGL.subscribe(EventTypes.MOUSE_RELEASE, dragEnd);
+            JGL.subscribe(EventTypes.WINDOW_FOCUS, focusHandler);
+        } catch (RuntimeException | Error failure) {
+            try {
+                if (batch != null) batch.dispose();
+            } finally {
+                player.dispose();
+            }
+            throw failure;
+        }
+    }
+
+    @Override
+    public void update(float delta) {
+        if (!focused || dragging) return;
+        float horizontal = (Keyboard.isKeyDown(Keyboard.D) ? 1f : 0f) - (Keyboard.isKeyDown(Keyboard.A) ? 1f : 0f);
+        float vertical = (Keyboard.isKeyDown(Keyboard.W) ? 1f : 0f) - (Keyboard.isKeyDown(Keyboard.S) ? 1f : 0f);
+        if (horizontal != 0f && vertical != 0f) {
+            horizontal *= 0.70710677f;
+            vertical *= 0.70710677f;
+        }
+        float speed = Keyboard.isShiftDown() ? 240f : 120f;
+        playerX += horizontal * speed * delta;
+        playerY += vertical * speed * delta;
+        clampPlayer();
+    }
+
+    @Override
+    public void render() {
+        Window.clear(Color.NAVY);
+        if (Window.getWidth() <= 0 || Window.getHeight() <= 0) return;
+        batch.begin();
+        batch.draw(player, playerX, playerY, 64f, 64f);
+        batch.end();
+    }
+
+    @Override
+    public void dispose() {
+        JGL.unsubscribe(EventTypes.KEY_RELEASE, exitHandler);
+        JGL.unsubscribe(EventTypes.MOUSE_PRESS, dragStart);
+        JGL.unsubscribe(EventTypes.MOUSE_DRAG, dragMove);
+        JGL.unsubscribe(EventTypes.MOUSE_RELEASE, dragEnd);
+        JGL.unsubscribe(EventTypes.WINDOW_FOCUS, focusHandler);
+        try {
+            batch.dispose();
+        } finally {
+            player.dispose();
+        }
+    }
+
+    /**
+     * Keeps the sprite's lower-left corner within the current content area.
+     * A window smaller than the sprite places that corner at the origin.
+     */
+    private void clampPlayer() {
+        playerX = Math.max(0f, Math.min(Math.max(0, Window.getWidth() - 64), playerX));
+        playerY = Math.max(0f, Math.min(Math.max(0, Window.getHeight() - 64), playerY));
+    }
+}
+```
+
+Hold WASD to move, hold Shift to sprint, or press inside the sprite and drag it. Dragging suspends keyboard movement until release, and focus loss cancels application capture. Escape closes on release, avoiding the native repeats sent through `KEY_PRESS` in this release.
+
+`Texture(String)` owns its decoded pixels as well as its GPU texture. Both it and `TextureBatch` belong to this application's lifetime. Graphics creation happens in `init()`; the catch block releases successfully created resources if later initialization fails, since JGL will not call application `dispose()` after a failed `init()`.
+
+Positions and drag deltas share the default bottom-left logical-coordinate drawing space. Multiplication by delta gives units per second; multiplying both diagonal components by `1 / sqrt(2)` prevents faster diagonal movement. Clamping keeps a full sprite visible when the window is at least 64 units wide/high. A smaller window clips it. For camera/viewport scaling, transform pointer coordinates and deltas into the same space as your renderer.
+
+The first mouse-position cache is not initialized from the device in 1.0.0.0; move the pointer into the window before the first drag. Large virtual cursor coordinates also overflow this release's `short` storage. This scene demonstrates ordinary small-window interaction, not unlimited relative mouse motion. The relevant release issues remain documented below.
 ## Move with WASD without faster diagonal motion
 
 Add these fields and replace `update()`:

@@ -31,7 +31,8 @@ public record TextParameters(Path path) implements AssetParameters {
      */
     public TextParameters {
         Objects.requireNonNull(path, "path");
-        path = path.toAbsolutePath().normalize();
+        path = path.toAbsolutePath()
+                .normalize();
     }
 
     @Override
@@ -219,6 +220,129 @@ public void dispose() {
 The ready check keeps normal updates nonblocking. GPU upload runs in `update()`, where JGL's OpenGL context is current. This constructor borrows the cached pixels: the application releases the `Texture`, while Assets releases the `TextureData`. Do not call `pixels.dispose()` separately while Assets still owns it.
 
 The small local-file example waits for unfinished decoding during shutdown so unloading can release its eventual result. That wait can delay closing. A production streaming system needs a deliberate cancellation/late-result ownership design; simply canceling the future currently risks losing an eventual native allocation ([issue #15](https://github.com/tehnewb/Valthorne/issues/15)). The application owning the overall service should call `Assets.shutdown()` after all its loading/resource owners finish cleanup.
+
+## Display an asynchronously decoded image
+
+Use this complete application when you want to see the whole decode/upload/draw/cleanup lifecycle together. Place any PNG at `assets/logo.png`, save this as `LogoExample.java`, and choose it as the main class:
+
+```java
+import valthorne.Application;
+import valthorne.JGL;
+import valthorne.JGLConfiguration;
+import valthorne.Window;
+import valthorne.asset.Assets;
+import valthorne.graphics.Color;
+import valthorne.graphics.texture.Texture;
+import valthorne.graphics.texture.TextureBatch;
+import valthorne.graphics.texture.TextureData;
+import valthorne.graphics.texture.TextureParameters;
+
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+
+/**
+ * Decodes a local image on an asset worker and displays it after render-thread
+ * upload. The application owns the batch and GPU texture; Assets owns decoded
+ * pixels. This standalone application owns the whole asset service. Shutdown
+ * waits for the small local decode to settle before unloading its cache entry.
+ */
+public final class LogoExample implements Application {
+    private final TextureParameters logoRequest = TextureParameters.fromPath("assets/logo.png", "texture:logo:flip=true"); // Unique owned cache key.
+    private CompletableFuture<TextureData> logoLoading; // Background image decode.
+    private TextureBatch batch; // Application-owned reusable drawing batch.
+    private Texture logo; // Application-owned texture borrowing cached pixels.
+    private boolean logoHandled; // Whether completion has already been processed.
+
+    /**
+     * Opens the image preview on the process main thread.
+     *
+     * @param args unused command-line arguments
+     */
+    public static void main(String[] args) {
+        /*
+         * Window creation precedes every OpenGL allocation in init or update.
+         */
+        JGLConfiguration config = JGLConfiguration.defaults()
+                .title("Logo - loading")
+                .size(960, 540)
+                .audioEnabled(false);
+        JGL.init(new LogoExample(), config);
+    }
+
+    @Override
+    public void init() {
+        batch = new TextureBatch(16);
+        try {
+            logoLoading = Assets.loadAsync(logoRequest, TextureData.class);
+        } catch (RuntimeException | Error failure) {
+            batch.dispose();
+            batch = null;
+            throw failure;
+        }
+    }
+
+    @Override
+    public void update(float delta) {
+        if (logoHandled || !logoLoading.isDone()) return;
+        logoHandled = true;
+        try {
+            logo = new Texture(logoLoading.join());
+            Window.setTitle("Logo - loaded");
+        } catch (CompletionException | CancellationException failure) {
+            Window.setTitle("Logo - loading failed");
+            System.err.println("Logo loading failed: " + failure);
+        }
+    }
+
+    @Override
+    public void render() {
+        Window.clear(Color.NAVY);
+        if (logo == null) return;
+        float width = Math.min(logo.getWidth(), Window.getWidth());
+        float height = width * logo.getHeight() / logo.getWidth();
+        if (height > Window.getHeight()) {
+            height = Window.getHeight();
+            width = height * logo.getWidth() / logo.getHeight();
+        }
+        if (width <= 0f || height <= 0f) return;
+        batch.begin();
+        batch.draw(logo, (Window.getWidth() - width) * 0.5f, (Window.getHeight() - height) * 0.5f, width, height);
+        batch.end();
+    }
+
+    @Override
+    public void dispose() {
+        try {
+            if (logoLoading != null && !logoLoading.isDone()) {
+                try {
+                    logoLoading.join();
+                } catch (CompletionException | CancellationException failure) {
+                    System.err.println("Logo decode failed during shutdown: " + failure);
+                }
+            }
+        } finally {
+            try {
+                if (batch != null) batch.dispose();
+            } finally {
+                try {
+                    if (logo != null) logo.dispose();
+                } finally {
+                    try {
+                        Assets.unload(logoRequest.key());
+                    } finally {
+                        Assets.shutdown();
+                    }
+                }
+            }
+        }
+    }
+}
+```
+
+The title changes from loading to loaded or failed. A successful image is centered and scaled down proportionally to fit the window. The application checks `isDone()` before joining, so decoding does not block normal frames. `new Texture(TextureData)` uploads on the application thread and borrows Assets-owned pixels; `Texture(String)` instead owns the pixels it loads itself.
+
+The batch and GPU texture are released before the decoded cache entry. This standalone example owns the asset service and shuts it down last. A screen inside a larger game should unload only its completed owned keys, leaving global shutdown to the application. The image is a small local file; waiting for decode during shutdown can delay closing. It deliberately avoids unloading an in-flight native-data request, which can lose a late allocation in this release (issue #15).
 
 ## Load from a packaged resource
 
@@ -441,98 +565,148 @@ Calling a loader directly is synchronous and does not register/cache a result. T
 You can register another implementation for the same concrete parameter type:
 
 ```java
+TextLoader textLoader = new TextLoader();
 Assets.addLoader(TextParameters.class, parameters -> {
-    String text = new TextLoader().load(parameters);
+    String text = textLoader.load(parameters);
     return text.replace("\r\n", "\n");
 });
 ```
 
 This example normalizes Windows line endings for future uncached requests. Register loader choices during startup before concurrent requests. Replacing the loader does not invalidate existing cached values; unload completed entries deliberately or use a separate request type/key policy if old and new representations must coexist. In real code, retain a stateless delegate loader instead of allocating one per request when useful.
 
-## Let the cache release your custom resource
+## Let the cache release an open dialogue archive
 
-For resource-owning results, prefer an explicit `AutoCloseable` contract. Save this separate type as `ManagedText.java`:
+A custom result can own a real resource, such as a ZIP file handle. Here the asset worker opens an archive; a command-line consumer reads one entry; unloading calls `AutoCloseable.close()`. Create `assets/dialogue.zip` containing `dialogue/intro.txt`. Save these three types in separate source files.
+
+`DialogueArchive.java`:
 
 ```java
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
+
 /**
- * Minimal ownership example that invalidates its text when released.
- * Real resource types can close their owned handles through the same contract.
+ * Owns an open ZIP archive of dialogue files. Assets closes this handle when
+ * its completed entry is unloaded. All borrowers must finish before unloading;
+ * the asset service does not count them. Reads allocate text on demand and are
+ * intended for scene changes, rather than the frame loop.
  */
-public final class ManagedText implements AutoCloseable {
-    private String text; // Owned value; null after close.
+public final class DialogueArchive implements AutoCloseable {
+    private final ZipFile archive; // Owned native/file handle closed on cache removal.
 
     /**
-     * Stores the loaded content.
+     * Opens a dialogue archive.
      *
-     * @param text loaded content
+     * @param path archive filesystem path
+     * @throws IOException if the archive cannot be opened
      */
-    public ManagedText(String text) {
-        this.text = text;
+    public DialogueArchive(Path path) throws IOException {
+        archive = new ZipFile(path.toFile());
     }
 
     /**
-     * Reads content while this resource is still usable.
+     * Reads a named UTF-8 dialogue entry while the archive remains owned.
      *
-     * @return loaded content
+     * @param name entry name such as dialogue/intro.txt
+     * @return decoded dialogue text
+     * @throws IOException if the entry is missing or cannot be read
      */
-    public String text() {
-        if (text == null) throw new IllegalStateException("Asset has been closed");
-        return text;
+    public String read(String name) throws IOException {
+        ZipEntry entry = archive.getEntry(name);
+        if (entry == null || entry.isDirectory())
+            throw new IOException("Dialogue entry not found: " + name);
+        try (InputStream input = archive.getInputStream(entry)) {
+            return new String(input.readAllBytes(), StandardCharsets.UTF_8);
+        }
     }
 
     @Override
-    public void close() {
-        text = null;
+    public void close() throws IOException {
+        archive.close();
     }
 }
 ```
 
-Give this representation its own request type. Save as `ManagedTextParameters.java`:
+`DialogueArchiveParameters.java`:
 
 ```java
 import valthorne.asset.AssetParameters;
+
 import java.nio.file.Path;
 import java.util.Objects;
 
 /**
- * Requests a managed text value under a key distinct from plain String assets.
+ * Identifies an open dialogue archive independently from plain-text assets.
  *
- * @param path text file to load
+ * @param path ZIP archive to open
  */
-public record ManagedTextParameters(Path path) implements AssetParameters {
+public record DialogueArchiveParameters(Path path) implements AssetParameters {
     /**
-     * Normalizes the resource path before generating its identity.
+     * Normalizes the path before it participates in shared cache identity.
      *
-     * @param path non-null text file path
+     * @param path non-null archive path
      */
-    public ManagedTextParameters {
-        path = Objects.requireNonNull(path, "path").toAbsolutePath().normalize();
+    public DialogueArchiveParameters {
+        path = Objects.requireNonNull(path, "path")
+                .toAbsolutePath()
+                .normalize();
     }
 
     @Override
     public String key() {
-        return "managed-text:utf8:" + path;
+        return "dialogue-archive:" + path;
     }
 }
 ```
 
-Register it and try the ownership contract in a command-line check:
+`DialogueArchiveLoader.java`:
 
 ```java
-TextLoader textLoader = new TextLoader();
-Assets.addLoader(ManagedTextParameters.class, parameters -> new ManagedText(textLoader.load(new TextParameters(parameters.path()))));
-ManagedTextParameters request = new ManagedTextParameters(Path.of("assets/dialogue.txt"));
-ManagedText text = Assets.loadAsync(request, ManagedText.class).join();
-try {
-    System.out.println(text.text());
-} finally {
-    Assets.unload(request.key());
+import valthorne.asset.AssetLoader;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+
+/**
+ * Opens independent archive handles on asset workers without creating graphics
+ * resources. The completed cache entry owns each returned handle.
+ */
+public final class DialogueArchiveLoader implements AssetLoader<DialogueArchiveParameters, DialogueArchive> {
+    @Override
+    public DialogueArchive load(DialogueArchiveParameters parameters) {
+        try {
+            return new DialogueArchive(parameters.path());
+        } catch (IOException failure) {
+            throw new UncheckedIOException("Unable to open " + parameters.path(), failure);
+        }
+    }
 }
 ```
 
-After unloading, `text.text()` rejects access because the cache called `close()`. Do not reuse an existing String cache entry's key for this representation. For a completed value, Assets calls `AutoCloseable.close()` first, or otherwise looks for a public no-argument `dispose()` method. Plain values such as String need no explicit disposal.
+In a command-line main method that declares `throws IOException`, with imports for `Assets`, `Path`, and `IOException`:
 
-Disposal runs on the thread calling `unload(...)` or `clear()`. The manager does not automatically marshal cleanup to a graphics/audio thread. Do not put context-bound resources in custom worker loaders unless you have designed the required thread/ownership integration explicitly.
+```java
+Assets.addLoader(DialogueArchiveParameters.class, new DialogueArchiveLoader());
+DialogueArchiveParameters request = new DialogueArchiveParameters(Path.of("assets/dialogue.zip"));
+try {
+    DialogueArchive archive = Assets.loadAsync(request, DialogueArchive.class)
+            .join();
+    System.out.println(archive.read("dialogue/intro.txt"));
+} finally {
+    try {
+        Assets.unload(request.key());
+    } finally {
+        Assets.shutdown();
+    }
+}
+```
+
+This owner waits for loading before unloading, including exceptional completion. Opening and reading an archive are I/O; a running game should perform entry reads on a worker too, then hand ordinary text back to the application thread. All reads/borrowers must finish before the common owner unloads the archive. Do not close the borrowed handle yourself and also leave it cached for other readers.
+
+The request prefix distinguishes archive handles from text strings. Loader registration is exact by concrete parameter class. Failure is wrapped with its original cause. Assets calls `AutoCloseable.close()` for completed owned values before considering reflective `dispose()`. Cleanup runs on the caller of `unload` or `clear`, not automatically on a graphics/audio thread.
 
 ## Release a scene without clearing everyone else's assets
 

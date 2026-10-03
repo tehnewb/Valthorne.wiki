@@ -4,7 +4,7 @@ Examples target **Valthorne 1.0.0.0**. Follow [Getting Started](Getting-Started)
 
 ## Start with a working window
 
-Save this as `MyGame.java`. It opens a window and clears the background every frame.
+Save this as `ConfiguredGame.java` and use `ConfiguredGame` as Gradle's `mainClass` or the class name in the Java launch command. It opens a window and clears the background every frame.
 
 ```java
 import valthorne.Application;
@@ -18,7 +18,7 @@ import valthorne.graphics.Color;
  * A starting application with a configured window and a plain background.
  * Drawing happens in render; application resources belong between init and dispose.
  */
-public final class MyGame implements Application {
+public final class ConfiguredGame implements Application {
     /**
      * Runs the application until the window closes.
      *
@@ -33,7 +33,7 @@ public final class MyGame implements Application {
                 .title("My Game")
                 .size(1280, 720)
                 .swapInterval(SwapInterval.VSYNC);
-        JGL.init(new MyGame(), config);
+        JGL.init(new ConfiguredGame(), config);
     }
 
     @Override
@@ -76,14 +76,14 @@ flowchart LR
 Replace the configuration declaration and startup call in `main` with:
 
 ```java
-JGL.init(new MyGame(), "Quick Prototype", 960, 540);
+JGL.init(new ConfiguredGame(), "Quick Prototype", 960, 540);
 ```
 
 Use this when you only need a title and size. Everything else uses the normal defaults, including a resizable window, VSync, and audio initialization.
 
 ## Give a fixed-layout game a fixed window
 
-Replace the `config` declaration in `main`, keeping the call to `JGL.init(new MyGame(), config)`:
+Replace the `config` declaration in `main`, keeping the call to `JGL.init(new ConfiguredGame(), config)`:
 
 ```java
 JGLConfiguration config = JGLConfiguration.defaults()
@@ -453,45 +453,112 @@ Consumption does not change cached keyboard state. Gameplay that also polls held
 
 ## Bring a background result back to the game loop
 
-Use a worker for CPU-side work and `runTask(...)` for the short application-thread handoff. Add these imports:
+A level preview can read a local text file while its window remains responsive. Create `assets/level.txt` in your working directory, containing a few lines describing your level. Save this complete alternative application as `LevelPreview.java` and set it as your main class:
 
 ```java
+import valthorne.Application;
+import valthorne.JGL;
+import valthorne.JGLConfiguration;
+import valthorne.Window;
+import valthorne.graphics.Color;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-```
 
-Add these fields and replace `init()` and `dispose()`. Keep the starter's update/render callbacks:
+/**
+ * Reads a small level file on an owned worker while the preview window remains
+ * responsive. Only a short title update is handed to JGL's application thread.
+ * Closing waits for this local read; network or unbounded jobs need a separate
+ * bounded shutdown policy. The application owns no native loading results.
+ */
+public final class LevelPreview implements Application {
+    private final ExecutorService worker = Executors.newSingleThreadExecutor(); // Owned local-file worker.
+    private CompletableFuture<String> levelLoading; // Result retained for failure reporting and shutdown.
+    private boolean acceptingResults; // Application-thread gate for queued title changes.
 
-```java
-private final ExecutorService worker = Executors.newSingleThreadExecutor(); // Owned background worker.
-private boolean acceptingResults; // Application-thread gate for queued results.
+    /**
+     * Opens a silent preview tool and starts its lifecycle.
+     *
+     * @param args unused command-line arguments
+     */
+    public static void main(String[] args) {
+        /*
+         * Configure the native window on the process main thread; the worker
+         * is reserved for CPU-side file access after initialization.
+         */
+        JGLConfiguration config = JGLConfiguration.defaults()
+                .title("Level Preview - loading")
+                .size(960, 540)
+                .audioEnabled(false);
+        JGL.init(new LevelPreview(), config);
+    }
 
-@Override
-public void init() {
-    acceptingResults = true;
-    worker.submit(() -> {
-        long sum = 0;
-        for (int i = 1; i <= 100_000; i++) sum += i;
-        String report = "Report total: " + sum;
-        JGL.runTask(() -> {
+    @Override
+    public void init() {
+        acceptingResults = true;
+        levelLoading = CompletableFuture.supplyAsync(this::readLevel, worker);
+        levelLoading.whenComplete((text, failure) -> JGL.runTask(() -> {
             if (!acceptingResults) return;
-            Window.setTitle(report);
-        });
-    });
-}
+            if (failure != null) {
+                Window.setTitle("Level Preview - unable to read level");
+                return;
+            }
+            Window.setTitle("Level Preview - " + text.lines().count() + " lines loaded");
+        }));
+    }
 
-@Override
-public void dispose() {
-    acceptingResults = false;
-    worker.close();
+    @Override
+    public void update(float delta) {
+        // Advance preview animation here while the file is loading.
+    }
+
+    @Override
+    public void render() {
+        Window.clear(Color.NAVY);
+    }
+
+    @Override
+    public void dispose() {
+        acceptingResults = false;
+        worker.close();
+        if (levelLoading == null) return;
+        try {
+            levelLoading.join();
+        } catch (CompletionException failure) {
+            System.err.println("Level read failed: " + failure.getCause());
+        }
+    }
+
+    /**
+     * Reads the example level on the worker and preserves I/O failure details.
+     *
+     * @return UTF-8 level contents
+     * @throws UncheckedIOException if the level cannot be read
+     */
+    private String readLevel() {
+        try {
+            return Files.readString(Path.of("assets/level.txt"), StandardCharsets.UTF_8);
+        } catch (IOException failure) {
+            throw new UncheckedIOException("Unable to read assets/level.txt", failure);
+        }
+    }
 }
 ```
 
-Replace the arithmetic with your CPU-side work. The completed string is immutable, and the window change runs on the application thread. File/network jobs should handle failures explicitly and hand back a failure result too. GPU resource creation belongs on the thread owning the graphics context.
+The worker performs file I/O; `JGL.runTask(...)` hands the title change back to the application thread. A completion handler can run on the worker, or immediately on the registering thread if its future is already complete. Always make the handoff explicit before changing the window or gameplay state.
 
-`runTask` queues work; it does not launch a worker or run immediately. JGL drains the queue before measuring the next delta and polling native events. Keep tasks short: the queue drains until empty, and an uncaught task exception can end the loop.
+Failure changes the title and remains available in the retained future. Shutdown observes that future and prints its original cause even if the queued title update never runs. `ExecutorService.close()` waits for this small local read to finish and for its completion callback to enqueue the handoff, so submissions cannot arrive after JGL's final queue reset. Waiting can delay closing; unbounded/network work needs deliberate cancellation and bounded termination instead.
 
-Here `worker.close()` waits for this short job before application cleanup returns, preventing late submissions after JGL clears its queue. Long or blocking jobs need cancellation and bounded shutdown instead. A result queued during shutdown may never execute, so do not make that queued task the only place a resource can be released.
+`acceptingResults` is read and written only on the application thread. It gates queued work during disposal; it is not a cross-thread publication flag. The completion action owns no GPU allocation that would depend on the queued task executing for cleanup.
+
+`runTask` queues a short operation; it does not launch a worker. JGL drains its queue before measuring delta and polling events. An uncaught task exception can end the loop, so perform expensive or fallible preparation on the worker and deliver a small result. Here `text.lines().count()` is a one-time title summary, not per-frame work.
 
 ## Combine the examples into your application
 
