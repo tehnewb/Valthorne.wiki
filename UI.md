@@ -1,4 +1,4 @@
-[← Lighting](Lighting) · [Introduction →](Home)
+[← Lighting](Lighting) · [PropertySet →](PropertySet)
 
 Build a screen once in `init()`, update it each frame, and let `UIRoot` draw it. The root also routes mouse and keyboard input to its children.
 
@@ -200,4 +200,4 @@ The native rendering and interaction checks were run on Windows. See the [UI sou
 
 ---
 
-[← Lighting](Lighting) · [Introduction →](Home)
+[← Lighting](Lighting) · [PropertySet →](PropertySet)
