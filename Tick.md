@@ -1,4 +1,4 @@
-[← Audio](Audio) · [Home](Home)
+[← Audio](Audio) · [Textures and Sprites →](Textures-and-Sprites)
 
 `Tick` runs an action after accumulated update time reaches an interval. Use it for periodic rewards, cooldowns, delayed messages, or small timed sequences. These examples target **1.0.0.0** and extend the [Getting Started](Getting-Started) application.
 
@@ -208,4 +208,4 @@ It can process four due intervals per update, retaining remaining backlog for la
 
 [Tick source](https://github.com/tehnewb/Valthorne/blob/main/src/main/java/valthorne/tick/Tick.java) · [Tick package](https://github.com/tehnewb/Valthorne/tree/main/src/main/java/valthorne/tick)
 
-[← Audio](Audio) · [Home](Home)
+[← Audio](Audio) · [Textures and Sprites →](Textures-and-Sprites)

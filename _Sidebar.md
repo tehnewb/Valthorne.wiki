@@ -11,3 +11,4 @@
 9. [Viewport](Viewport)
 10. [Audio](Audio)
 11. [Tick](Tick)
+12. [Textures and Sprites](Textures-and-Sprites)
