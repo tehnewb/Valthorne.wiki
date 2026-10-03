@@ -561,4 +561,4 @@ On focus loss, Valthorne clears held keys and mouse buttons. Clear your own drag
 
 Sources: [Keyboard](https://github.com/tehnewb/Valthorne/blob/main/src/main/java/valthorne/Keyboard.java), [Mouse](https://github.com/tehnewb/Valthorne/blob/main/src/main/java/valthorne/Mouse.java), and [event routes](https://github.com/tehnewb/Valthorne/blob/main/src/main/java/valthorne/event/EventTypes.java).
 
-[← Window](Window) · [Introduction](Home)
+[← Window](Window) · [Assets →](Assets)
