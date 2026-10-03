@@ -1,4 +1,4 @@
-[← Tick](Tick) · [Home](Home)
+[← Tick](Tick) · [Particles →](Particles)
 
 A **texture** holds an image on the GPU. A **sprite** gives that image a position, size, rotation, and tint. A **texture batch** draws many images together. Start with these three; add a **texture region** when you need part of an image, such as one frame from a sprite sheet.
 
@@ -213,4 +213,4 @@ Also, `TextureData.dispose()` frees loaded native pixels but retains bookkeeping
 
 [Texture package](https://github.com/tehnewb/Valthorne/tree/main/src/main/java/valthorne/graphics/texture) · [Sprite source](https://github.com/tehnewb/Valthorne/blob/main/src/main/java/valthorne/graphics/Sprite.java)
 
-[← Tick](Tick) · [Home](Home)
+[← Tick](Tick) · [Particles →](Particles)

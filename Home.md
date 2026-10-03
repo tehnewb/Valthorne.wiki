@@ -33,7 +33,7 @@ You can load maps made in [Tiled](https://github.com/tehnewb/Valthorne/tree/main
 
 ### Animation and effects
 
-[Animation](https://github.com/tehnewb/Valthorne/tree/main/src/main/java/valthorne/graphics/animation) controls how a sequence of images plays, including its timing, direction, and repetition. [Particles](https://github.com/tehnewb/Valthorne/tree/main/src/main/java/valthorne/graphics/particle) can be configured for effects such as sparks, smoke, and rain. [Lighting](https://github.com/tehnewb/Valthorne/tree/main/src/main/java/valthorne/graphics/lighting2d) adds lights and shadows to a scene, while [image effects](https://github.com/tehnewb/Valthorne/tree/main/src/main/java/valthorne/graphics/shader) provide blur, glow, outlines, flashes, and water-like distortion.
+[Animation](https://github.com/tehnewb/Valthorne/tree/main/src/main/java/valthorne/graphics/animation) controls how a sequence of images plays, including its timing, direction, and repetition. [Particles](Particles) can be configured for effects such as sparks, smoke, and rain. [Lighting](https://github.com/tehnewb/Valthorne/tree/main/src/main/java/valthorne/graphics/lighting2d) adds lights and shadows to a scene, while [image effects](https://github.com/tehnewb/Valthorne/tree/main/src/main/java/valthorne/graphics/shader) provide blur, glow, outlines, flashes, and water-like distortion.
 
 [Text rendering](https://github.com/tehnewb/Valthorne/tree/main/src/main/java/valthorne/graphics/font) includes bitmap fonts and scalable letter outlines, along with options for styled and animated lettering.
 
