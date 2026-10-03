@@ -4,3 +4,4 @@
 2. [Getting Started](Getting-Started)
 3. [JGL and JGLConfiguration](JGL-and-JGLConfiguration)
 4. [Window](Window)
+5. [Mouse and Keyboard](Mouse-and-Keyboard)

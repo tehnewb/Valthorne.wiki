@@ -515,4 +515,4 @@ If a worker finishes the operation, hand the window action back through `JGL.run
 
 The [Window implementation](https://github.com/tehnewb/Valthorne/blob/main/src/main/java/valthorne/Window.java) contains the native calls behind these examples.
 
-[← JGL and JGLConfiguration](JGL-and-JGLConfiguration) · [Introduction](Home)
+[← JGL and JGLConfiguration](JGL-and-JGLConfiguration) · [Mouse and Keyboard →](Mouse-and-Keyboard)
