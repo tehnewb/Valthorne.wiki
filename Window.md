@@ -1,4 +1,4 @@
-[← JGL and configuration](JGL-and-JGLConfiguration) · [Mouse and Keyboard →](Mouse-and-Keyboard)
+[← Events](Events) · [Mouse and Keyboard →](Mouse-and-Keyboard)
 
 `Window` controls the single native window created by JGL. These examples target **1.0.0.0** and extend the [Getting Started](Getting-Started) application. Call window operations on the application thread after startup.
 
@@ -179,4 +179,4 @@ When a native feature has no wrapper, use `Window.getAddress()` after startup. F
 
 [Window source](https://github.com/tehnewb/Valthorne/blob/main/src/main/java/valthorne/Window.java) · [GLFW window guide](https://www.glfw.org/docs/latest/window_guide.html)
 
-[← JGL and configuration](JGL-and-JGLConfiguration) · [Mouse and Keyboard →](Mouse-and-Keyboard)
+[← Events](Events) · [Mouse and Keyboard →](Mouse-and-Keyboard)

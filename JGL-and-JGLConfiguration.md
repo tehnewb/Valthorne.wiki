@@ -1,4 +1,4 @@
-[← Getting Started](Getting-Started) · [Window →](Window)
+[← Getting Started](Getting-Started) · [Events →](Events)
 
 `JGL` runs your application. `JGLConfiguration` describes the window and native systems to create. These examples use **1.0.0.0** and the `MyGame` skeleton from [Getting Started](Getting-Started). Merge snippets into that class; do not create another application for each task.
 
@@ -142,4 +142,4 @@ Changing `JGL.setFrameApplication` changes callbacks without initializing the re
 
 [JGL source](https://github.com/tehnewb/Valthorne/blob/main/src/main/java/valthorne/JGL.java) · [Configuration source](https://github.com/tehnewb/Valthorne/blob/main/src/main/java/valthorne/JGLConfiguration.java)
 
-[← Getting Started](Getting-Started) · [Window →](Window)
+[← Getting Started](Getting-Started) · [Events →](Events)
