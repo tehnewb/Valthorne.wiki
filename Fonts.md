@@ -2,7 +2,7 @@
 
 Valthorne offers two text renderers. **`Font`** bakes characters into a bitmap texture at a chosen pixel height. **`SlugFont`** stores glyph curves and evaluates their coverage while drawing. Both draw inside a `TextureBatch`; choose bitmap text for a known display size, or Slug when text needs to remain clear across changing sizes and zoom.
 
-These examples target **1.0.0.0** and extend `MyGame` from [Getting Started](Getting-Started#3-create-the-application). Pick either first recipe, then try the optional layout examples. Loading does not supply text shaping or a complete UI layout engine.
+These examples target **1.0.0.3** and extend `MyGame` from [Getting Started](Getting-Started#3-create-the-application). Pick either first recipe, then try the optional layout examples. Loading does not supply text shaping or a complete UI layout engine.
 
 ## Example font and actual output
 
@@ -14,7 +14,7 @@ This comparison uses the same font and text. The bitmap is baked at 32 pixels an
 
 ## Draw bitmap text with Font
 
-**Release limitation:** `FontData` currently wraps a JVM-managed atlas buffer in `TextureData`, whose disposal uses STB's allocator ([issue #39](https://github.com/tehnewb/Valthorne/issues/39)). `new Font(path, size)` immediately takes that problematic disposal path. The recipe below uses explicit data and a borrowing renderer. Dispose the renderer's GPU resources, then drop the data reference; do **not** call `FontData.dispose()` on this generated atlas in 1.0.0.0. This is a version workaround, not the intended long-term ownership pattern.
+**Release limitation:** `FontData` currently wraps a JVM-managed atlas buffer in `TextureData`, whose disposal uses STB's allocator ([issue #39](https://github.com/tehnewb/Valthorne/issues/39)). `new Font(path, size)` immediately takes that problematic disposal path. The recipe below uses explicit data and a borrowing renderer. Dispose the renderer's GPU resources, then drop the data reference; do **not** call `FontData.dispose()` on this generated atlas in 1.0.0.3. This is a version workaround, not the intended long-term ownership pattern.
 
 Add these imports to `MyGame.java`:
 
@@ -252,6 +252,6 @@ bitmap.setStyler((style, context) -> {
 
 This highlights the first five UTF-16 character positions in gold and keeps later glyphs in the normal font color. It changes appearance during drawing without rebuilding layout. The context also distinguishes drawable glyph and line indices. The same callback runs for extra shadow/outline passes, so this small color example disables those passes; otherwise a color override can recolor them too. Call `clearStyler()` when the highlight is no longer wanted.
 
-Source packages: [bitmap fonts](https://github.com/tehnewb/Valthorne/tree/main/src/main/java/valthorne/graphics/font) and [Slug fonts](https://github.com/tehnewb/Valthorne/tree/main/src/main/java/valthorne/graphics/font/slug). These links show the current repository; this page's snippets are checked against the released 1.0.0.0 artifact.
+Source packages: [bitmap fonts](https://github.com/tehnewb/Valthorne/tree/main/src/main/java/valthorne/graphics/font) and [Slug fonts](https://github.com/tehnewb/Valthorne/tree/main/src/main/java/valthorne/graphics/font/slug). These links show the current repository; this page tracks the current project version. Automatic version synchronization does not rerun the examples.
 
 [← Maps](Maps) · [Animation →](Animation)

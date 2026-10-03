@@ -1,6 +1,6 @@
 [← Assets](Assets) · [Viewport →](Viewport)
 
-A camera selects which part of the world you see. A viewport selects where and how that view fits the window. These **1.0.0.0** snippets use the [Getting Started](Getting-Started) application with the fixed-world setup from [Viewport](Viewport).
+A camera selects which part of the world you see. A viewport selects where and how that view fits the window. These **1.0.0.3** snippets use the [Getting Started](Getting-Started) application with the fixed-world setup from [Viewport](Viewport).
 
 ## Follow a player
 
@@ -41,7 +41,7 @@ For a mouse wheel, [input](Mouse-and-Keyboard)'s `preciseYOffset()` recipe calcu
 
 ![Native output showing the same world at zoom one, zoom two, and a moved camera center.](https://raw.githubusercontent.com/wiki/tehnewb/Valthorne/images/camera-comparison.png)
 
-Captured with Valthorne 1.0.0.0 using a [320 × 180 test image](https://raw.githubusercontent.com/wiki/tehnewb/Valthorne/images/example-world.png). The first two panels keep the camera centered at (160, 90); the last moves it to (230, 90). Zooming enlarges the scene; moving the center changes which part is visible.
+Illustrative capture using a [320 × 180 test image](https://raw.githubusercontent.com/wiki/tehnewb/Valthorne/images/example-world.png). The first two panels keep the camera centered at (160, 90); the last moves it to (230, 90). Zooming enlarges the scene; moving the center changes which part is visible.
 
 ## Follow smoothly
 
