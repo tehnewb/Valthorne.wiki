@@ -1,4 +1,4 @@
-[← Animation](Animation) · [Introduction →](Home)
+[← Animation](Animation) · [Lighting →](Lighting)
 
 Valthorne's `BgfxShapeRenderer` draws solid-color shapes through bgfx while sharing the OpenGL context created by `JGL`. Use it when you want this shape-rendering path; ordinary sprites and text still use their existing renderers.
 
@@ -271,4 +271,4 @@ The borrowed region needs no separate disposal.
 
 ---
 
-[← Animation](Animation) · [Introduction →](Home)
+[← Animation](Animation) · [Lighting →](Lighting)
