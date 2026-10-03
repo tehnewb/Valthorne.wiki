@@ -1,4 +1,4 @@
-[← Viewport](Viewport) · [Home](Home)
+[← Viewport](Viewport) · [Tick →](Tick)
 
 Use `Audio` to play effects and music. `SoundData` holds loaded content; `SoundPlayer` owns one playback voice. These examples target **1.0.0.0** and extend the [Getting Started](Getting-Started) application.
 
@@ -195,4 +195,4 @@ Audio startup, unsupported/malformed files, and native player creation can fail;
 
 [Audio source](https://github.com/tehnewb/Valthorne/blob/main/src/main/java/valthorne/Audio.java) · [Audio package](https://github.com/tehnewb/Valthorne/tree/main/src/main/java/valthorne/audio)
 
-[← Viewport](Viewport) · [Home](Home)
+[← Viewport](Viewport) · [Tick →](Tick)
