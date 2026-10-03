@@ -4,6 +4,30 @@ Valthorne can load maps from **Tiled** and **LDtk**, then draw their tile layers
 
 These examples target **1.0.0.0** and extend `MyGame` from [Getting Started](Getting-Started#3-create-the-application). Choose either editor recipe. Start with a small finite orthogonal map, untransformed layers, and a single image tileset. The examples deliberately avoid features with known rendering limitations in this release.
 
+## Use the Mountain pack's sample scene
+
+If you own RafaelMatos's [Epic RPG World — The Depths of the Mountain](https://rafaelmatos.itch.io/epic-rpg-world-the-depths-of-the-mountain), you can use the included **V1.5.1 `TiledMap Editor/Sample Scene2.tmx`** as a larger example. It contains a 50 × 30 map of 32-pixel tiles: a stone chamber, raised platforms, and a glowing green shrine.
+
+![Native tile-layer rendering of the prepared Sample Scene2](https://raw.githubusercontent.com/wiki/tehnewb/Valthorne/images/mountain-tile-layers.png)
+
+This is Valthorne **1.0.0.0** rendering the scene's supported tile layers. It is not the complete scene shown in Tiled: decorative object layers and one image-collection tile are omitted. The original scene cannot load unchanged because `Atlas-props-sprites.tsx` is an image collection, and this release requires a single atlas image per tileset ([issue #55](https://github.com/tehnewb/Valthorne/issues/55)).
+
+Download [Prepare-MountainScene.ps1](https://raw.githubusercontent.com/wiki/tehnewb/Valthorne/examples/Prepare-MountainScene.ps1). From your game project's root, run it with `-PackRoot` pointing to the **inner** `Epic RPG World - The dephs of the Mountain V1.5.1` folder—the folder containing `TiledMap Editor`, `Tilesets`, and `Props`. For example, in PowerShell: `./Prepare-MountainScene.ps1 -PackRoot "C:/path/to/Epic RPG World - The dephs of the Mountain V1.5.1"`. It writes a local prepared copy under `assets/maps/mountain` and preserves the original pack.
+
+The script copies the three atlas TSX files and their three PNG dependencies while keeping their relative folders. It removes the unsupported collection reference and the three object layers, then clears the one affected `props` tile at editor column 20, row 13 (zero-based). Every other tile remains in its original position. No map or pack artwork is included in the script download; run it only with your own licensed copy.
+
+Use the Tiled imports and fields below. In `init()`, replace the beginner map initialization with:
+
+```java
+tiledData = new TiledMapLoader().load(TiledMapParameters.fromPath("assets/maps/mountain/TiledMap Editor/Sample Scene2-valthorne.tmx"));
+tiledMap = new TiledMap(tiledData);
+tiledBatch = new TextureBatch(1000);
+```
+
+Keep the same `update()`, `render()`, and `dispose()` calls from the Tiled recipe. The full scene is 1600 × 960 drawing units; use a window of that size to reproduce the unscaled capture, or use your [Camera](Camera) and [Viewport](Viewport) to fit it. If you draw a selected layer, use this scene's names: `ground`, `ground2`, `plats`, `wall-details`, and `props`.
+
+The artwork and original sample map belong to RafaelMatos. Purchase/download the pack from its official page; its source images, TSX files, and sample maps are not redistributed here.
+
 ## Example files
 
 The [example map bundle](https://raw.githubusercontent.com/wiki/tehnewb/Valthorne/examples/maps-examples.zip) contains original Tiled and LDtk importer fixtures and their image dependencies. Extract its `assets/maps` folder into your game project's root, keeping relative paths intact. The beginner maps contain an 8 × 6 grid of 16-pixel tiles, with grass, walls, a path, water, and a player-start marker. The LDtk JSON is a focused importer example, not a complete editor-schema project; editor import/save roundtrips were not tested. Create your own full project in the editor when authoring game levels. Separate diagnostic files in the bundle are for recognizing release limitations and are not needed by the first recipes.
