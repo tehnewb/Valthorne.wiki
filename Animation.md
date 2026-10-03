@@ -234,4 +234,3 @@ In 1.0.0.0, a large update advances at most one positive-duration frame ([#51](h
 Reverse timeline seeking has inconsistent timing ([#52](https://github.com/tehnewb/Valthorne/issues/52)); the reverse recipe above uses `restart()` instead. A non-looping `BIDIRECTIONAL` animation finishes before its return trip ([#53](https://github.com/tehnewb/Valthorne/issues/53)), so use ping-pong with indefinite looping. All-zero looping durations can hang an update ([#54](https://github.com/tehnewb/Valthorne/issues/54)); always use positive durations.
 
 [← Fonts](Fonts) · [Introduction →](Home)
-
