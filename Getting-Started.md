@@ -1,4 +1,4 @@
-[← Introduction](Home)
+[← Introduction](Home) · [JGL and JGLConfiguration →](JGL-and-JGLConfiguration)
 
 This guide takes you from an empty Java project to a running Valthorne window. You can use either Gradle or Maven; both examples use Valthorne **1.0.0.0** from Maven Central.
 
