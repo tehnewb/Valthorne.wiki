@@ -8,6 +8,8 @@ Valthorne is an open-source Java library for making 2D desktop games. It provide
 
 The library targets Windows, macOS, and Linux and uses Java 25. It can be used for platformers, top-down games, puzzles, and other 2D projects. Its interface controls are also useful for building tools to go with a game, such as a resource browser or a settings editor.
 
+To set up a project and open your first window, follow [Getting Started](Getting-Started).
+
 - [Where Valthorne fits](#where-valthorne-fits)
 - [What it offers](#what-it-offers)
 - [Performance and control](#performance-and-control)
