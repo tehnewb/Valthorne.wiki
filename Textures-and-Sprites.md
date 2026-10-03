@@ -108,6 +108,10 @@ player.setVisible(false);
 
 Pass `false` to undo the flip, and `true` to show it again. Keep using `player.draw(batch)` so the sprite's visibility is respected. Calling `batch.draw(player)` directly does not check its visibility in 1.0.0.0.
 
+![A sprite before changes, then scaled and rotated, tinted, and horizontally flipped.](https://raw.githubusercontent.com/wiki/tehnewb/Valthorne/images/sprite-comparison.png)
+
+Actual Valthorne 1.0.0.0 output using this [sample player image](https://raw.githubusercontent.com/wiki/tehnewb/Valthorne/images/example-player.png). The panels apply the changes above in order: 64 × 64 size, 1.5 scale with 30-degree rotation, the RGBA tint, then horizontal flipping. Captures are cropped around the sprite; its pixels are not enlarged.
+
 ## Use a sprite sheet
 
 A `TextureRegion` describes a rectangle inside an existing texture. It shares that texture and needs no separate GPU upload or disposal.

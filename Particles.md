@@ -1,4 +1,4 @@
-[← Textures and Sprites](Textures-and-Sprites) · [Introduction →](Home)
+[← Textures and Sprites](Textures-and-Sprites) · [Shaders →](Shaders)
 
 A particle effect draws many small images that move, change appearance, and disappear. `ParticleSystem` manages those particles; its `ParticleEmitter` controls how new ones are created. You configure the effect once, update it each frame, and draw it when needed.
 
@@ -153,6 +153,10 @@ particles.getEmitter().setStartEndColor(new Color(1f, 0.6f, 0.1f, 1f), new Color
 
 Color channels range from zero to one. The system interpolates between the endpoints over each particle's lifetime and multiplies the sampled image by that color. Alpha zero makes the endpoint transparent. This setter copies the colors, so later changes to the supplied objects do not alter the configuration.
 
+![Looping native capture of forty orange sparks spreading, falling, shrinking, and fading.](https://raw.githubusercontent.com/wiki/tehnewb/Valthorne/images/particle-burst.gif)
+
+This two-second capture combines the one-shot burst of 40 particles with the all-direction sparks and orange-to-red color settings above. It uses the first recipe's lifetime, size, and shrinking scale, with continuous emission disabled. The effect is centered in the capture and uses a [white dot texture](https://raw.githubusercontent.com/wiki/tehnewb/Valthorne/images/example-particle.png). Frames come from Valthorne 1.0.0.0 updates at 1/30 second; particle paths vary randomly.
+
 ### Stretch and rotate
 
 For thin spinning streaks, add this during setup:
@@ -246,4 +250,4 @@ Rendering limits change what appears: `setRenderInterval` skips draws between in
 
 [Particle package](https://github.com/tehnewb/Valthorne/tree/main/src/main/java/valthorne/graphics/particle)
 
-[← Textures and Sprites](Textures-and-Sprites) · [Introduction →](Home)
+[← Textures and Sprites](Textures-and-Sprites) · [Shaders →](Shaders)

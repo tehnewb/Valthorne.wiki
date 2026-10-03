@@ -70,6 +70,10 @@ Declare the field as `Viewport` if you switch strategies at runtime. These objec
 
 For an `IntegerFitViewport` preference, call `integerScalingEnabled(false)` to allow ordinary fractional fit, then `update(pixelWidth, pixelHeight)` to recalculate. The default physical-pixel setup keeps `framebufferScale` at one.
 
+![Native comparison of Fit, Fill, Stretch, and IntegerFit viewports.](https://raw.githubusercontent.com/wiki/tehnewb/Valthorne/images/viewport-comparison.png)
+
+Each panel draws the same [320 × 180 test image](https://raw.githubusercontent.com/wiki/tehnewb/Valthorne/images/example-world.png) into a 500 × 320 output with Valthorne 1.0.0.0. Compare the circle and outer border: fit leaves margins, fill crops, stretch distorts, and integer fit keeps a whole-number scale.
+
 ## Attach a camera
 
 Import `valthorne.camera.OrthographicCamera` and add:

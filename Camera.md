@@ -39,6 +39,10 @@ At zoom 2, the visible world span is half its normal width/height. Zoom 0.5 show
 
 For a mouse wheel, [input](Mouse-and-Keyboard)'s `preciseYOffset()` recipe calculates a multiplicative factor; apply the resulting bounded zoom to this camera.
 
+![Native output showing the same world at zoom one, zoom two, and a moved camera center.](https://raw.githubusercontent.com/wiki/tehnewb/Valthorne/images/camera-comparison.png)
+
+Captured with Valthorne 1.0.0.0 using a [320 × 180 test image](https://raw.githubusercontent.com/wiki/tehnewb/Valthorne/images/example-world.png). The first two panels keep the camera centered at (160, 90); the last moves it to (230, 90). Zooming enlarges the scene; moving the center changes which part is visible.
+
 ## Follow smoothly
 
 Import `org.joml.Vector2f`. Replace the exact-follow statement in `update` with:
