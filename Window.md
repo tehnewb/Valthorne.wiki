@@ -1,22 +1,10 @@
-`Window` controls Valthorne's active desktop window: its size, position, presentation, framebuffer clearing, and shared projection. Use `JGLConfiguration` to choose startup settings, then use `Window` when those settings need to change while your application runs.
+`Window` lets your application react to the desktop around it: resize its content, change presentation settings, switch fullscreen, adjust a camera, or close cleanly. These examples show where those operations fit in a game or tool.
 
-This reference covers every method declared by `Window` in **Valthorne 1.0.0.0**, including internal lifecycle helpers and the behavior of its dimensional adapter. Start with [JGL and JGLConfiguration](JGL-and-JGLConfiguration) if you have not set up your application lifecycle yet.
+Examples target **Valthorne 1.0.0.0**. JGL creates the window before your application's `init()` and destroys it after `dispose()`. Keep window and graphics operations on the application thread. For startup choices, see [JGL and JGLConfiguration](JGL-and-JGLConfiguration).
 
-## On this page
+## Start with a window you can resize
 
-- [A complete example](#a-complete-example)
-- [Lifetime, threads, and coordinates](#lifetime-threads-and-coordinates)
-- [Initialization and native access](#initialization-and-native-access)
-- [Clearing and projection](#clearing-and-projection)
-- [Size, position, and resize events](#size-position-and-resize-events)
-- [Fullscreen and window controls](#fullscreen-and-window-controls)
-- [Presentation and appearance](#presentation-and-appearance)
-- [The dimensional adapter](#the-dimensional-adapter)
-- [Internal methods](#internal-methods)
-
-## A complete example
-
-Save this as `WindowExample.java`. Resize the window to see its content dimensions in the title. Closing it lets JGL run normal application cleanup.
+Save this as `WindowExample.java`. Resizing updates the title with the content dimensions. This class is the starting point for the later snippets.
 
 ```java
 import valthorne.Application;
@@ -26,46 +14,44 @@ import valthorne.Window;
 import valthorne.event.listeners.WindowResizeListener;
 import valthorne.graphics.Color;
 
-import static org.lwjgl.glfw.GLFW.GLFW_DONT_CARE;
-
 /**
- * Demonstrates runtime window controls and a retained resize subscription.
- * JGL creates and destroys the native window around this application's lifecycle.
+ * Displays the active content dimensions as the window is resized.
+ * JGL owns the native window; this application owns its resize subscription.
  */
 public final class WindowExample implements Application {
     private final WindowResizeListener resizeListener = event -> updateTitle(event.getNewWidth(), event.getNewHeight()); // Retained listener identity.
 
     /**
-     * Starts the example on the main thread.
+     * Runs the example on the process main thread.
      *
      * @param args unused command-line arguments
      */
     public static void main(String[] args) {
         /*
-         * Configure initial dimensions before entering JGL's blocking loop.
-         * Runtime adjustments belong in callbacks after the window exists.
+         * Choose initial settings before JGL creates the native window.
+         * Runtime controls can then be used from application callbacks.
          */
         JGLConfiguration config = JGLConfiguration.defaults()
-                .title("Window example")
+                .title("Window Example")
                 .size(960, 540);
         JGL.init(new WindowExample(), config);
     }
 
     @Override
     public void init() {
-        Window.setSizeLimits(640, 360, GLFW_DONT_CARE, GLFW_DONT_CARE);
         Window.addWindowResizeListener(resizeListener);
         updateTitle(Window.getWidth(), Window.getHeight());
     }
 
     @Override
     public void update(float delta) {
-        // Update application state here.
+        // Update game state here.
     }
 
     @Override
     public void render() {
         Window.clear(Color.NAVY);
+        // Draw your content after clearing.
     }
 
     @Override
@@ -74,342 +60,294 @@ public final class WindowExample implements Application {
     }
 
     /**
-     * Displays content dimensions without querying the operating system again.
+     * Shows logical content dimensions after startup or a resize.
      *
-     * @param width current logical content width
-     * @param height current logical content height
+     * @param width current logical width
+     * @param height current logical height
      */
     private void updateTitle(int width, int height) {
-        Window.setTitle("Window example - " + width + " x " + height);
+        Window.setTitle("Window Example - " + width + " x " + height);
     }
 }
 ```
 
-Use the build instructions from [Getting Started](Getting-Started), with `WindowExample` as the main class. On macOS, retain the `-XstartOnFirstThread` JVM option.
+Use the [Getting Started](Getting-Started) launch instructions with `WindowExample` as the main class. On macOS, retain `-XstartOnFirstThread`. Do not call `Window.init(...)` yourself inside an application callback: JGL has already created the window.
 
-## Lifetime, threads, and coordinates
+Later snippets are alternatives or additions to this class. Put fields at the top, imports above the class, and merge callback bodies when combining examples.
 
-All public `Window` methods are static. Its constructor is private, and it represents one process-wide window. JGL creates that window before `Application.init()` and destroys it after `Application.dispose()`. Use window and graphics operations on the application/main thread while the context exists. A worker can enqueue a short operation with `JGL.runTask(...)`.
+## Change the background while a game is paused
 
-Some methods quietly return when no window exists; others immediately call native functions. Do not interpret the guarded methods as a general promise that every method is safe before startup or after shutdown.
-
-There are three different coordinate spaces to keep in mind:
-
-| Space | Relevant API | Meaning |
-| --- | --- | --- |
-| Desktop position | `getX()`, `getY()`, `setPosition(...)` | Window content-area position in desktop screen coordinates. Negative positions can occur in multi-monitor layouts. |
-| Logical content | `getWidth()`, `getHeight()` | Window content dimensions in screen-coordinate units, excluding decorations. The default projection uses a bottom-left origin. |
-| Framebuffer pixels | `getFramebufferSize()` | Actual drawable pixel dimensions, which can differ from logical dimensions on high-DPI displays. |
-
-The current implementation updates its viewport from the **logical window-size callback**. It does not install a separate framebuffer-size callback. If your rendering requires exact high-DPI pixel viewport handling, query the framebuffer dimensions and manage that viewport deliberately. Setting a projection does not change the viewport. GLFW explains the distinction in its [window and framebuffer sizing guide](https://www.glfw.org/docs/latest/window_guide.html#window_size).
-
-```mermaid
-flowchart LR
-    A[Native resize callback] --> B[Update cached width and height]
-    B --> C[Set viewport from logical size]
-    C --> D[Rebuild default projection]
-    D --> E[Publish reusable resize event]
-    E --> F[Your layout or camera listener]
-```
-
-## Initialization and native access
-
-### init(JGLConfiguration config)
-
-**Returns:** `void`.
-
-Creates the native window and desktop OpenGL context, installs callbacks, records graphics capabilities, applies the swap interval, and establishes the initial viewport and projection. It enables ordinary alpha blending with source-alpha/one-minus-source-alpha factors and enables multisampling when the stored sample request is positive.
-
-In normal applications, call `JGL.init(...)` and let JGL call this method. Calling `Window.init(...)` from `Application.init()` attempts to create a second window and throws `IllegalStateException`. Direct use also requires GLFW initialization and appropriate lifecycle ownership; it does not start input, audio, or a game loop.
-
-A null configuration throws `NullPointerException`. An already registered window throws `IllegalStateException`. Non-desktop client APIs are rejected with `UnsupportedOperationException`; failed native creation reports an `IllegalStateException` with attempted versions and native errors. After creation, Valthorne requires its OpenGL 3.3 raster capability baseline.
-
-Normal defaults come from the configuration: a visible, resizable, decorated 1280 × 720 window, VSync, and a desktop OpenGL 3.3 core request. Fullscreen uses the primary monitor. Ordinary non-maximized windowed startup attempts centering; see `center()` for its positioning limits. Automatic context negotiation is explained on the [configuration page](JGL-and-JGLConfiguration#automaticcontext-and-isautomaticcontext).
-
-Initialization also installs position, focus, close, and file-drop callbacks. Position changes refresh the cache. Focus loss cancels mouse buttons and resets keyboard state before publishing a focus event. A close callback sets the close flag. File drops publish paths and cursor coordinates, with the vertical coordinate converted to the content's bottom-left convention.
-
-### getAddress()
-
-**Returns:** `long`; `0` when no window is registered.
-
-Returns the borrowed GLFW window handle. Use it only for native integration that the wrapper does not expose. Do not free it, destroy the window yourself, or retain it beyond the active window's lifetime.
-
-Native changes can bypass Valthorne's caches, and replacing its callbacks can disable resize, input-reset, or close behavior. Prefer wrapper methods when available. Reading a nonzero handle does not make graphics calls safe on an arbitrary thread.
-
-### getGraphicsCapabilities()
-
-**Returns:** `GraphicsCapabilities`; throws `IllegalStateException` when no capability snapshot is available.
-
-Use this to inspect the **actual created context**, especially after automatic context negotiation. The immutable snapshot exposes `vendor()`, `renderer()`, `version()`, `raster()`, and `compute()`. For example, `Window.getGraphicsCapabilities().version()` is suitable for a diagnostics display.
-
-`raster()` indicates support for the built-in raster baseline; `compute()` reports the feature combination used by the compute path. Neither is a performance score or a guarantee that any arbitrary shader will work. The returned snapshot describes this context's creation, not a future replacement.
-
-## Clearing and projection
-
-### clear(Color color)
-
-**Returns:** `void`.
-
-Sets the OpenGL clear color and clears the color buffer of the **currently bound framebuffer**. Call `Window.clear(Color.NAVY)` near the start of ordinary frame rendering, before drawing. If an offscreen framebuffer is bound, that is the target being cleared.
-
-Supply a non-null color. This clears only `GL_COLOR_BUFFER_BIT`: it does not clear depth or stencil, bind the default framebuffer, reset a viewport, or present the frame. Existing OpenGL scissor and write-mask state can affect a clear. JGL performs presentation after `render()` returns.
-
-An installed clear-color filter can replace the supplied color before clearing. The effective color must also be non-null.
-
-### setClearColorFilter(UnaryOperator<Color> filter)
-
-**Returns:** the previous `UnaryOperator<Color>`, or `null`.
-
-Installs a global application-thread color policy for subsequent `Window.clear(...)` calls. Use this when a temporary rendering pass needs to substitute a background without changing the code that asks for the clear. `null` removes the filter. No colors or filters are copied or owned by the window.
-
-Always restore the returned policy in `finally`, with nested scopes restored in reverse order:
+Add a field and replace `render()`:
 
 ```java
-UnaryOperator<Color> previous = Window.setClearColorFilter(color -> Color.BLACK);
-try {
-    Window.clear(Color.NAVY);
-} finally {
-    Window.setClearColorFilter(previous);
+private boolean paused; // Updated by your pause menu or focus handler.
+
+@Override
+public void render() {
+    Window.clear(paused ? Color.BLACK : Color.NAVY);
+    // Draw the game or pause menu here.
 }
 ```
 
-Import `java.util.function.UnaryOperator` for this fragment. Avoid allocating colors on every clear when reusable values suffice. Exceptions from the filter propagate to the caller. In this release, window reset does **not** clear the filter field, making explicit restoration especially important across application runs.
+Clear before drawing to replace the previous frame. `Window.clear(...)` clears the color buffer of the currently bound framebuffer. It does not bind the default framebuffer, clear depth/stencil, or swap buffers. JGL presents the frame after `render()` returns.
 
-### getProjectionMatrix()
+## Show a document name in the title
 
-**Returns:** `float[]`, a shared 16-element column-major upload array.
-
-Reads the engine-managed projection used by shader rendering paths. The default after initialization maps `(0, 0)` through `(width, height)` with a bottom-left origin and depth limits `-1` and `1`.
-
-Treat the returned array as read-only. It is reused and refreshed on projection changes; keeping its reference does not save a historical matrix. Editing it directly can also make the exposed array disagree with the internal matrix. Use `copyProjectionMatrix(...)` to save state and `setProjectionMatrix(...)` to change it.
-
-### setProjectionMatrix(float[] matrixData)
-
-**Returns:** `void`.
-
-Copies column-major matrix values into the engine projection and refreshes its upload array. Use it for a custom camera or temporary rendering coordinate system. The array must contain at least 16 floats; null throws `NullPointerException`, and a shorter array throws `IllegalArgumentException`. The supplied array is not retained as the live upload array.
-
-This does not change the viewport, set a fixed-function matrix stack, or automatically upload uniforms to every custom shader. Renderers must use the shared projection. A positive native window resize rebuilds the default projection before notifying listeners, so reapply your custom camera from an appropriate resize listener if needed.
-
-### copyProjectionMatrix(float[] destination)
-
-**Returns:** `void`.
-
-Copies the internal projection into a caller-owned array with room for 16 floats. Use it when saving a projection for restoration, or when a renderer needs its own stable copy. Null and short arrays have the same exceptions as `setProjectionMatrix(...)`.
-
-Allocate reusable arrays once for frequent rendering work. This example assumes `savedProjection` and `passProjection` are already allocated 16-element arrays and `passProjection` has been populated:
+Call this from your document-open action on the application thread:
 
 ```java
-Window.copyProjectionMatrix(savedProjection);
-try {
-    Window.setProjectionMatrix(passProjection);
-    // Draw the pass using a renderer that reads the shared projection.
-} finally {
-    Window.setProjectionMatrix(savedProjection);
-}
+Window.setTitle("Map Editor - forest.map");
 ```
 
-## Size, position, and resize events
+Use titles for a document name, mode, or an unsaved-change marker. Update when that information changes instead of assembling the same text every frame. Replace the starter's resize-title behavior if you want to keep your document title after resizing.
 
-### setTitle(String newTitle)
+## Apply a window-size preference
 
-**Returns:** `void`.
+Inside a settings action, request the selected content size:
 
-Changes the native title, for example `Window.setTitle("My Game - Paused")`. Use it for a document name, application mode, or occasional diagnostics. Supply a non-null title and an initialized window. This method has no missing-window guard and there is no matching `Window.getTitle()` cache. Avoid rebuilding a title every frame when it only needs occasional updates.
+```java
+Window.setSize(1280, 720);
+```
 
-### setSize(int width, int height)
+Dimensions exclude decorations. This requests a native resize; the callback updates Valthorne's cached dimensions and default projection. Do not assume an immediate getter on every platform already contains the new size. Apply dependent layout from a resize listener.
 
-**Returns:** `void`.
+## Keep an editor above its minimum usable size
 
-Requests positive logical content dimensions, for example `Window.setSize(1280, 720)`. Use it to apply a window-size preference. It calls the native size operation directly; it does not immediately assign the width/height cache itself and has no missing-window guard.
+Add this import:
 
-The native callback updates the cache, viewport, and projection. Do not assume that an immediate getter after this request has already received the callback on every platform. In fullscreen, changing size participates in video-mode selection. A non-resizable user window does not prohibit programmatic requests.
+```java
+import static org.lwjgl.glfw.GLFW.GLFW_DONT_CARE;
+```
 
-### getWidth() and getHeight()
-
-**Each returns:** `int`; cached logical content width or height.
-
-Use these values for content layout and the default projection's coordinate range. They are initialized from a native size query and subsequently updated by positive size callbacks. Zero or negative callback sizes are ignored, so minimizing does not necessarily change the cache to zero.
-
-These calls do not query framebuffer pixels or native state each time. Before initialization and after normal reset, both return `0`.
-
-### getFramebufferSize()
-
-**Returns:** a new `int[]` containing `{pixelWidth, pixelHeight}`.
-
-Queries the native drawable size. Use it for pixel-sized render targets, screenshots, or a deliberate pixel viewport on high-DPI displays. Call only with an active window. Do not substitute logical dimensions when exact framebuffer pixels matter.
-
-Every call allocates the returned array. Query when needed, retain the values for the work being performed, and handle non-drawable/zero-sized states before allocating targets or dividing by dimensions. A framebuffer's pixel scale can change independently of a logical resize, so a logical resize notification alone is not a complete high-DPI change detector.
-
-### setPosition(int x, int y)
-
-**Returns:** `void`.
-
-Requests a desktop position for the content area's upper-left corner. Use it when restoring a saved window placement. With no window it returns without doing anything; otherwise it updates cached coordinates immediately after making the native request, and later position callbacks can refresh them.
-
-This moves the desktop window; it does not move objects inside the game. The platform/window manager may restrict positioning. Because the cache is assigned the request, immediate getters are not independent proof that a native move was accepted.
-
-### getX() and getY()
-
-**Each returns:** `int`; cached desktop X or Y position.
-
-Use them when saving placement or adjusting one axis. They return `0` before initialization and after reset. Values are maintained by Valthorne's position operations and native callbacks, rather than queried on demand. Initialization does not unconditionally query the actual position for every startup mode, so treat the cache accordingly for maximized/fullscreen startup.
-
-### center()
-
-**Returns:** `void`.
-
-Centers using the primary monitor's video-mode width/height and the cached window content dimensions. Call it when offering a “Center window” action. It updates cached X/Y and requests a native move. No active window or an unavailable primary video mode makes it return without action.
-
-The calculation is `(monitorDimension - contentDimension) / 2`. It does not account for monitor work areas, taskbars, decoration extents, another monitor's origin, or the monitor currently containing the window. A preceding `setSize(...)` may not yet have updated cached dimensions; center after the resize has taken effect if the new size matters.
-
-### setSizeLimits(int minW, int minH, int maxW, int maxH)
-
-**Returns:** `void`.
-
-Sets native content-size bounds for a resizable window. Use it to keep a layout above its minimum usable size. Pass `GLFW_DONT_CARE` independently for each unrestricted bound:
+Add the following to `init()`:
 
 ```java
 Window.setSizeLimits(640, 360, GLFW_DONT_CARE, GLFW_DONT_CARE);
 ```
 
-Import the constant as in the complete example. To remove every limit, pass it for all four arguments. Supply valid nonnegative bounds or that sentinel, with each specified maximum at least its minimum. The wrapper does not validate the combination and has no getter for stored limits. It returns without action when there is no window.
+This gives an interface room for its controls without imposing a maximum. Each unrestricted bound uses `GLFW_DONT_CARE`. To remove all bounds later:
 
-### addWindowResizeListener(WindowResizeListener listener)
+```java
+Window.setSizeLimits(GLFW_DONT_CARE, GLFW_DONT_CARE, GLFW_DONT_CARE, GLFW_DONT_CARE);
+```
 
-**Returns:** `void`.
+For a deliberately fixed layout, use `Window.setResizable(false)` instead. That affects user resizing, not your own calls to `setSize(...)`.
 
-Registers a listener on `EventTypes.WINDOW_RESIZE` at priority `0`. Use it to recalculate layout or camera state after a resize. Register in application initialization and retain the exact listener for removal, as in the complete example.
+## Recalculate layout after a resize
 
-Native resize processing updates the cached dimensions, viewport, and default projection **before** listeners run. The event exposes old and new dimensions. Valthorne reuses one resize event: copy values you need to retain instead of storing the event as a historical snapshot. Registering a listener does not immediately send an initial-size event; initialize your layout from the getters too.
+As an alternative to the starter's listener, use these fields and callbacks:
 
-### addWindowResizeListener(WindowResizeListener listener, int priority)
+```java
+private float centerX; // Horizontal center used by your content layout.
+private float centerY; // Vertical center used by your content layout.
+private final WindowResizeListener layoutListener = event -> updateLayout(event.getNewWidth(), event.getNewHeight()); // Retained layout subscription.
 
-**Returns:** `void`.
+@Override
+public void init() {
+    updateLayout(Window.getWidth(), Window.getHeight());
+    Window.addWindowResizeListener(layoutListener);
+}
 
-Registers the listener with explicit ordering. Higher priorities run first, and equal priorities use registration order. Use this when one layout stage must precede another. Both overloads reject null with `NullPointerException`.
+@Override
+public void dispose() {
+    Window.removeWindowResizeListener(layoutListener);
+}
 
-The same listener instance cannot be registered twice on this route. Re-adding it with a new priority does not change the existing priority; remove it first. Consuming a resize event prevents later listeners from receiving that publication, which can interrupt other layout updates. Handler failures propagate through dispatch.
+/**
+ * Repositions layout anchors within the logical content area.
+ *
+ * @param width current content width
+ * @param height current content height
+ */
+private void updateLayout(int width, int height) {
+    centerX = width * 0.5f;
+    centerY = height * 0.5f;
+}
+```
 
-### removeWindowResizeListener(WindowResizeListener listener)
+Use these anchors when placing your own UI or drawing. Initialize once from the getters because registering a listener does not send an initial event. Resize events are reused; save their values, not the event object. A priority can be supplied as `Window.addWindowResizeListener(layoutListener, 100)` when this stage must run before default-priority listeners.
 
-**Returns:** `void`.
+```mermaid
+flowchart LR
+    A[Native resize] --> B[Window updates cached size]
+    B --> C[Default viewport and projection rebuilt]
+    C --> D[Your listener updates layout or camera]
+    D --> E[Render the next frame]
+```
 
-Unsubscribes the exact instance from the resize route. Use it when its owning screen/tool is released, or during application cleanup. A new lambda with identical code is not the original registration. Null throws `NullPointerException`; removing an absent registration is harmless.
+## Center a window after changing its size
 
-The underlying dispatcher uses snapshots, so removal does not cancel a dispatch already using the old snapshot. Normal native resize callbacks run on the application's event-processing thread. Manually publishing a resize event through JGL is only event delivery: it does not itself resize the window or update Window's cache.
+For a “Reset window size” action, avoid centering against dimensions that may still be cached from the previous size. Add these members:
 
-## Fullscreen and window controls
+```java
+private boolean centerAfterResize; // Whether the next resize should center the window.
+private final WindowResizeListener centeringListener = event -> {
+    if (!centerAfterResize) return;
+    centerAfterResize = false;
+    Window.center();
+}; // Centers after the size cache has been updated.
 
-### setFullscreen(boolean fullscreen)
+/**
+ * Restores a preferred content size and centers once that size takes effect.
+ */
+private void resetWindowSize() {
+    if (Window.getWidth() == 960 && Window.getHeight() == 540) {
+        Window.center();
+        return;
+    }
+    centerAfterResize = true;
+    Window.setSize(960, 540);
+}
+```
 
-**Returns:** `void`.
+Register `centeringListener` in `init()` and remove it in `dispose()`. Call `resetWindowSize()` from your reset action. Set the flag before requesting the resize because some platforms deliver the callback during that call. This assumes the request can be satisfied; cancel the pending flag if your own window-mode or size-limit policy prevents it.
 
-`Window.setFullscreen(true)` switches to the primary monitor using its **current** video-mode dimensions and refresh rate. `false` detaches the monitor and requests a windowed rectangle using the currently cached X, Y, width, and height. Use this for a fullscreen preference applied while running.
+`center()` uses the primary monitor's video-mode dimensions. It does not center within another monitor's work area or account for taskbars and decorations. Use it as a simple primary-monitor convenience.
 
-The method returns immediately if no window exists. Otherwise it queries the primary video mode even when leaving fullscreen and throws `RuntimeException` if that query fails. It stores the fullscreen flag before making the native switch; it does not query the result afterward.
+## Remember a windowed position and size
 
-**Windowed bounds are not saved separately.** Fullscreen callbacks can overwrite the same size and position cache. If you want to restore a specific previous windowed rectangle, save its four values before entering and explicitly request them after leaving. Do not assume `setFullscreen(false)` restores the original rectangle automatically. This wrapper also does not accept a monitor selection.
+Add these fields and methods for an in-session placement snapshot:
 
-### toggleFullscreen()
+```java
+private int savedX; // Saved windowed desktop X coordinate.
+private int savedY; // Saved windowed desktop Y coordinate.
+private int savedWidth = 960; // Saved windowed content width.
+private int savedHeight = 540; // Saved windowed content height.
 
-**Returns:** `void`.
+/**
+ * Saves the current windowed rectangle before a mode change.
+ */
+private void rememberWindowedBounds() {
+    savedX = Window.getX();
+    savedY = Window.getY();
+    savedWidth = Window.getWidth();
+    savedHeight = Window.getHeight();
+}
 
-Calls `setFullscreen(!fullscreen)` using the cached flag. Use it for a single fullscreen action, such as a menu item or an input press event. Avoid invoking it every update while a key remains held. It inherits the monitor selection, failure behavior, and bounds-restoration limitations above.
+/**
+ * Requests the saved rectangle after returning to windowed mode.
+ */
+private void restoreWindowedBounds() {
+    Window.setSize(savedWidth, savedHeight);
+    Window.setPosition(savedX, savedY);
+}
+```
 
-### isFullscreen()
+Position is measured in desktop screen coordinates; content layout normally starts at `(0, 0)` inside the window. For persistence across launches, store the four values in your settings system and validate them against the current monitor arrangement before restoring. A disconnected monitor can make old coordinates unusable.
 
-**Returns:** `boolean`; initially/reset `false`.
+## Toggle fullscreen and restore the previous rectangle
 
-Reads the cached fullscreen flag, initialized from configuration and changed by the wrapper's fullscreen setter. Use it for an application-controlled fullscreen toggle or menu state. It is not a native monitor query and may disagree after external native changes or platform-driven transitions.
+With the saved-bounds members above, add:
 
-### setBorderless(boolean borderless) and isBorderless()
+```java
+/**
+ * Switches fullscreen while preserving this application's windowed rectangle.
+ */
+private void toggleDisplayMode() {
+    if (Window.isFullscreen()) {
+        Window.setFullscreen(false);
+        restoreWindowedBounds();
+    } else {
+        rememberWindowedBounds();
+        Window.setFullscreen(true);
+    }
+}
+```
 
-**Setter returns:** `void`. **Getter returns:** `boolean`; initially/reset `false`.
+Call this once per settings/menu action. It assumes the application initially starts windowed, so a real windowed rectangle is saved before entry. A fullscreen-starting application needs its own preferred initial windowed rectangle.
 
-`Window.setBorderless(true)` removes decorations through the native decorated attribute; `false` requests normal decorations. Use it for custom window chrome. It does not attach a monitor, resize to desktop dimensions, or set the fullscreen flag.
+Valthorne switches fullscreen on the primary monitor using its current video mode. This release does not separately preserve old windowed bounds, so keeping them in the application avoids relying on the cache after fullscreen callbacks overwrite it. The underlying improvement is tracked in [issue #3](https://github.com/tehnewb/Valthorne/issues/3).
 
-The setter returns if no window exists; otherwise it stores the flag and makes the native request. The getter returns that cache, initialized to the inverse of `JGLConfiguration.isDecorated()`. A borderless application may need its own movement and close controls.
+If you do not need previous placement restoration, `Window.toggleFullscreen()` provides the simple toggle. Neither form lets you select a different monitor through this wrapper.
 
-### setResizable(boolean resizable) and isResizable()
+## Connect custom window controls
 
-**Setter returns:** `void`. **Getter returns:** `boolean`; initially/reset `true`.
+For a custom title bar, these calls belong in the corresponding button actions:
 
-`Window.setResizable(false)` requests that users cannot resize through ordinary window controls. Use it for a fixed-layout window; re-enable it when the layout supports resizing. It does not prevent `setSize(...)` from requesting a change.
+```java
+Window.minimize();
+```
 
-The setter does nothing without a window. Otherwise it caches the choice and updates the native attribute. The getter returns the cache, not a fresh native query. Fullscreen and decoration behavior can affect whether user resizing is meaningful.
+```java
+Window.maximize();
+```
 
-### minimize(), maximize(), and restore()
+```java
+Window.restore();
+```
 
-**Each returns:** `void` and does nothing without an active window.
+These are separate actions, not a sequence to run together. Restore reverses minimization/maximization; it does not load saved settings or leave fullscreen. Minimization also does not automatically stop your application's update loop.
 
-| Method | How and why to use it |
-| --- | --- |
-| `minimize()` | Requests iconification, useful for a custom minimize button. JGL does not automatically pause its update loop because you called this. |
-| `maximize()` | Requests maximization for a window that should use the desktop's available windowed area. This is separate from fullscreen. |
-| `restore()` | Requests restoration from minimized/maximized state. It is not a saved-layout restore or a fullscreen toggle. |
+To remove native decorations, call this during initialization or a deliberate appearance change:
 
-Window does not expose corresponding minimized/maximized state getters. Native behavior depends on the platform and window mode.
+```java
+Window.setBorderless(true);
+```
 
-### focus()
+Provide your own close action and usable movement controls before removing standard chrome. Borderless does not mean fullscreen. `Window.isBorderless()` can drive a checked menu option, and `Window.setBorderless(false)` requests standard decorations again.
 
-**Returns:** `void`.
+## Close through the normal application lifecycle
 
-Requests input focus for the active window; without a window it does nothing. Use it for an explicit user action that brings the application forward. A focus request is subject to operating-system policy and is not a guarantee. It does not return focus state, and repeated calls every frame can interfere with users switching applications.
+For an Exit action:
 
-### requestClose()
+```java
+Window.requestClose();
+```
 
-**Returns:** `void`.
+This lets JGL leave the loop, call your application's `dispose()`, and release runtime resources. It does not terminate the JVM immediately, and the current frame can finish. Prefer it to destroying the native window handle yourself.
 
-Sets the native should-close flag. Use this for an Exit action or a finished automated run. JGL observes the flag at a loop boundary, exits, calls the original application's cleanup, and releases runtime resources. The current frame can continue after this call.
+## Let users turn VSync on or off
 
-It does not immediately destroy the window or call `System.exit`. With no active window it does nothing. Prefer it to manually destroying the borrowed native handle.
+Add `import valthorne.SwapInterval;` and this method:
 
-## Presentation and appearance
+```java
+/**
+ * Applies the user's presentation synchronization preference.
+ *
+ * @param enabled whether swaps should synchronize with refresh
+ */
+private void applyVSync(boolean enabled) {
+    Window.setSwapInterval(enabled ? SwapInterval.VSYNC : SwapInterval.OFF);
+}
+```
 
-### setSwapInterval(SwapInterval type)
+Call it from a settings action on the application thread. To initialize that setting's displayed state:
 
-**Returns:** `void`; a null argument is ignored.
+```java
+boolean vsyncSelected = Window.getSwapInterval() == SwapInterval.VSYNC;
+```
 
-Updates the cached preference and immediately applies its native interval to the current context. Call `Window.setSwapInterval(SwapInterval.VSYNC)` to change presentation while running. Unlike most guarded window setters, it does not check whether a window exists; use it with the correct current context on the application thread.
+The getter reports the cached preference, not verified driver behavior. `OFF` may allow tearing and greater power use. `HALF` and `TRIPLE` request every second or third refresh; their achieved frame rates depend on the display and workload. `TRIPLE` does not mean triple buffering.
 
-| Value | Requested behavior |
-| --- | --- |
-| `OFF` | Interval `0`, without refresh synchronization. |
-| `VSYNC` | Interval `1`, once per refresh. |
-| `HALF` | Interval `2`, every second refresh. |
-| `TRIPLE` | Interval `3`, every third refresh; this does not mean triple buffering. |
-| `ADAPTIVE` | Interval `-1`, requiring suitable native/driver support. |
+## Keep a reference tool above ordinary windows
 
-Use VSync for ordinary synchronized presentation or deliberately choose another mode for your pacing needs. Actual timing depends on rendering and driver behavior; these are not guaranteed frame rates. See [GLFW buffer swapping](https://www.glfw.org/docs/latest/window_guide.html#buffer_swap).
+From an “Always on top” option:
 
-### getSwapInterval()
+```java
+Window.setAlwaysOnTop(true);
+```
 
-**Returns:** `SwapInterval`.
+Use `false` to restore normal stacking. This is useful for a palette or reference panel, subject to platform support. It does not give the window keyboard focus. If an explicit user action needs to bring the application forward, request focus separately:
 
-Reads the cached setting for a graphics-options display. Before initialization and after reset it is `OFF`; normal default initialization changes it to `VSYNC`. The value tracks configuration and wrapper calls, not a verified driver-enforced interval. Direct GLFW calls can leave it out of sync.
+```java
+Window.focus();
+```
 
-### setAlwaysOnTop(boolean value)
+Do not repeatedly request focus in the update loop; that can interfere with users switching applications.
 
-**Returns:** `void`.
+## Make a reference window partially transparent
 
-Requests the native floating attribute: `true` keeps a window above ordinary windows where supported; `false` restores ordinary stacking behavior. Use it for an optional utility overlay. It does nothing before creation and has no matching Window getter. This does not imply keyboard focus or universal precedence over every other system window.
+```java
+Window.setOpacity(0.85f);
+```
 
-### setOpacity(float opacity)
+Call this from a transparency preference and restore full opacity with `Window.setOpacity(1f)`. Supply finite values; ordinary out-of-range values are clamped to `[0, 1]`, but `NaN` is not sanitized.
 
-**Returns:** `void`.
+This changes whole-window opacity where supported. It is separate from per-pixel framebuffer transparency. Do not combine those mechanisms without checking the native restrictions in GLFW's [transparency guide](https://www.glfw.org/docs/latest/window_guide.html#window_transparency).
 
-Sets whole-window opacity where supported. For example, `Window.setOpacity(0.8f)` requests partial opacity, and `1f` restores full opacity. Ordinary out-of-range values are clamped to `[0, 1]`; pass a finite value, since the clamp does not sanitize `NaN`. No active window means no action.
+## Give the application an icon
 
-This differs from per-pixel framebuffer alpha configured through `transparentFramebuffer(...)`. Choose the appropriate mechanism deliberately; GLFW does not define combining whole-window opacity with framebuffer transparency. See its [transparency guidance](https://www.glfw.org/docs/latest/window_guide.html#window_transparency).
-
-### setIcon(TextureData texture)
-
-**Returns:** `void`.
-
-Supplies one icon image from CPU-side texture pixels. Use it to give the desktop window your application's identity. With an active window, null throws `NullPointerException`; with no window, the method returns before validating the argument.
-
-Provide valid dimensions and native-readable RGBA pixels. The wrapper passes the buffer directly without conversion. For a file loaded with Valthorne, disable vertical flipping for icon-oriented image rows:
+Add `import valthorne.graphics.texture.TextureData;` and place this in `init()`, using an image path accepted by your project:
 
 ```java
 TextureData icon = TextureData.load("icon.png", false);
@@ -420,46 +358,161 @@ try {
 }
 ```
 
-Import `valthorne.graphics.texture.TextureData`. The image must exist at a path accepted by the loader. GLFW copies the image during the call, so this example releases its newly loaded data afterward. Do not dispose shared image data still owned elsewhere. Window does not take ownership of your `TextureData`. Desktop icon support varies by platform; see [GLFW window icons](https://www.glfw.org/docs/latest/window_guide.html#window_icon).
+The `false` keeps the image's row orientation suitable for the native icon instead of vertically flipping it for a texture workflow. GLFW copies the image during the call, so this locally loaded data can be released afterward. Do not dispose shared data that another owner still needs. Desktop icon behavior varies by platform; see [GLFW window icons](https://www.glfw.org/docs/latest/window_guide.html#window_icon).
 
-## The dimensional adapter
+## Inspect the graphics device for a diagnostics screen
 
-### getDimensional()
+Place this in `init()` or a diagnostics action:
 
-**Returns:** the shared `Dimensional` adapter.
+```java
+System.out.println("Vendor: " + Window.getGraphicsCapabilities().vendor());
+System.out.println("Renderer: " + Window.getGraphicsCapabilities().renderer());
+System.out.println("Version: " + Window.getGraphicsCapabilities().version());
+System.out.println("Compute path: " + Window.getGraphicsCapabilities().compute());
+```
 
-Use it when a layout or geometry API accepts a `Dimensional` and should see the window's content dimensions. It is live and shared, not a newly allocated rectangle or an independent snapshot.
+These values describe the actual created context, which is useful after automatic context negotiation or when collecting a bug report. A capability flag is not a performance rating. Query after initialization; the getter throws when no capability snapshot is available.
 
-The adapter deliberately mixes **content-origin getters** with **desktop-position setters**:
+## Draw across the actual framebuffer on a high-DPI display
 
-| Adapter method | Exact behavior |
-| --- | --- |
-| `getX()`, `getY()` | Always return `0f`, the content origin. They do not return desktop position. |
-| `getWidth()`, `getHeight()` | Return Window's cached content dimensions as floats. |
-| `setX(float x)` | Truncates X to an integer and moves the desktop window, preserving cached desktop Y. |
-| `setY(float y)` | Truncates Y and moves the window, preserving cached desktop X. |
-| `setPosition(float x, float y)` | Truncates both values and delegates to `Window.setPosition(...)`. |
-| `setWidth(float width)` | Truncates width and requests a native resize, retaining cached height. |
-| `setHeight(float height)` | Truncates height and requests a native resize, retaining cached width. |
-| `setSize(float width, float height)` | Truncates both dimensions and delegates to `Window.setSize(...)`. |
+Window content dimensions and framebuffer pixel dimensions can differ. If your renderer needs a pixel-correct viewport, add this import:
 
-Consequently, setting adapter X to `100` will not make its `getX()` return `100`. Treat it as a content bounds provider unless your caller intentionally controls the native window. Float-to-int conversion truncates rather than rounds; use sensible finite coordinates and positive sizes. Size setters inherit asynchronous callback/cache behavior, so use `setSize(...)` for a combined change rather than assuming separate width/height requests immediately update each other's cache.
+```java
+import static org.lwjgl.opengl.GL11.glViewport;
+```
 
-## Internal methods
+Replace `render()` with this simple default-framebuffer example:
 
-These helpers are private or package-private. They explain lifecycle behavior when reading the source; they are not application-facing controls.
+```java
+@Override
+public void render() {
+    int[] pixels = Window.getFramebufferSize();
+    if (pixels[0] <= 0 || pixels[1] <= 0) return;
+    glViewport(0, 0, pixels[0], pixels[1]);
+    Window.clear(Color.NAVY);
+    // Draw using your logical projection across the pixel-sized viewport.
+}
+```
 
-| Method | Responsibility |
-| --- | --- |
-| `Window()` | Private constructor preventing instances of the global utility. |
-| `updateDefaultProjectionMatrix()` | Rebuilds the bottom-left orthographic projection from cached content size and refreshes the column-major upload array. |
-| `shouldClose()` | Returns true if the handle is zero or the native close flag is set. JGL uses it as its loop condition. |
-| `dispose()` | Attempts immediate-renderer cleanup, detaches/frees owned callbacks, clears context capabilities, destroys the native window, resets state, and propagates accumulated cleanup failures. |
-| `resetState()` | Clears cached size/position and several callback references, resets flags and swap interval, and restores an identity projection. It performs no native destruction itself and does not clear the clear-color filter. |
-| `runSafe(Runnable action)` | Captures a cleanup failure so subsequent cleanup actions can still run. |
-| `appendSuppressed(Throwable primary, Throwable next)` | Preserves the first cleanup failure and attaches later ones as suppressed exceptions. |
-| `rethrowUnchecked(Throwable throwable)` | Rethrows runtime exceptions/errors directly and wraps other failures. |
+This sets the viewport after the engine's logical-size callback has run. Keep logical dimensions for layout while using pixel dimensions for the drawable surface. If another framebuffer is bound, use that target's dimensions instead.
 
-Read the [Window implementation](https://github.com/tehnewb/Valthorne/blob/main/src/main/java/valthorne/Window.java), [resize listener](https://github.com/tehnewb/Valthorne/blob/main/src/main/java/valthorne/event/listeners/WindowResizeListener.java), and [graphics capability snapshot](https://github.com/tehnewb/Valthorne/blob/main/src/main/java/valthorne/graphics/GraphicsCapabilities.java) for implementation details.
+The snippet queries each frame to catch scale changes even without a logical resize, but `getFramebufferSize()` allocates an array each call. A production renderer can use an owned framebuffer-size integration and reusable storage. The engine-level improvement is tracked in [issue #4](https://github.com/tehnewb/Valthorne/issues/4). See GLFW's [framebuffer sizing guide](https://www.glfw.org/docs/latest/window_guide.html#window_fbsize) for the coordinate distinction.
+
+## Keep a fixed world height as the window changes shape
+
+For a camera showing 100 world units vertically while adjusting the horizontal range to the aspect ratio, add `import org.joml.Matrix4f;` and these members. Replace `init()` and `dispose()`:
+
+```java
+private final Matrix4f cameraProjection = new Matrix4f(); // Reusable camera matrix.
+private final float[] cameraValues = new float[16]; // Reusable column-major upload values.
+private final WindowResizeListener cameraListener = event -> updateCamera(event.getNewWidth(), event.getNewHeight()); // Reapplies the camera after native resizing.
+
+@Override
+public void init() {
+    updateCamera(Window.getWidth(), Window.getHeight());
+    Window.addWindowResizeListener(cameraListener);
+}
+
+@Override
+public void dispose() {
+    Window.removeWindowResizeListener(cameraListener);
+}
+
+/**
+ * Preserves world height while adapting horizontal coverage to the window.
+ *
+ * @param width logical content width
+ * @param height logical content height
+ */
+private void updateCamera(int width, int height) {
+    if (width <= 0 || height <= 0) return;
+    float worldHeight = 100f;
+    float worldWidth = worldHeight * width / height;
+    cameraProjection.setOrtho(0f, worldWidth, 0f, worldHeight, -1f, 1f).get(cameraValues);
+    Window.setProjectionMatrix(cameraValues);
+}
+```
+
+Use a renderer that reads Window's shared projection. Setting the matrix does not update every custom shader's uniforms or change the viewport. Native resizing rebuilds the default projection before listeners run, which is why the camera is reapplied from the listener.
+
+## Temporarily draw a pass with another projection
+
+For a renderer that switches between a world camera and a HUD, add two reusable arrays and a matrix:
+
+```java
+private final float[] savedProjection = new float[16]; // Projection restored after the HUD pass.
+private final float[] hudProjection = new float[16]; // Reusable logical-pixel projection values.
+private final Matrix4f hudMatrix = new Matrix4f(); // Matrix used to prepare the HUD projection.
+
+/**
+ * Establishes logical-pixel coordinates for a HUD rendering pass.
+ */
+private void drawHudPass() {
+    if (Window.getWidth() <= 0 || Window.getHeight() <= 0) return;
+    hudMatrix.setOrtho(0f, Window.getWidth(), 0f, Window.getHeight(), -1f, 1f).get(hudProjection);
+    Window.copyProjectionMatrix(savedProjection);
+    try {
+        Window.setProjectionMatrix(hudProjection);
+        // Draw HUD content with your renderer here.
+    } finally {
+        Window.setProjectionMatrix(savedProjection);
+    }
+}
+```
+
+Import `org.joml.Matrix4f` and call `drawHudPass()` after world drawing. Flush any batches that captured or depend on the old projection before changing it, and finish the HUD batch before restoring it according to your renderer's contract.
+
+Do not save `Window.getProjectionMatrix()` as your restoration snapshot: that array is shared and changes with the projection. `copyProjectionMatrix(...)` saves independent values without allocating a new array per pass. Custom nested passes need separate saved storage for each active scope.
+
+## Temporarily substitute a clear color
+
+If existing drawing code calls `Window.clear(...)` and a preview pass needs a different background, add `import java.util.function.UnaryOperator;` and scope a filter around that code:
+
+```java
+UnaryOperator<Color> previous = Window.setClearColorFilter(color -> Color.BLACK);
+try {
+    Window.clear(Color.NAVY);
+    // Other drawing code in this scope also uses the temporary clear policy.
+} finally {
+    Window.setClearColorFilter(previous);
+}
+```
+
+Here a requested navy clear becomes black. The filter affects clears, not every drawn color. Restoring the previous reference supports properly nested scopes and avoids leaving the policy installed after an exception. Keep filters on the rendering thread and return non-null colors.
+
+Explicit restoration matters because this release does not clear the filter during window reset; that cleanup improvement is tracked in [issue #5](https://github.com/tehnewb/Valthorne/issues/5).
+
+## Read content bounds through a geometry interface
+
+For an API that accepts `Dimensional`, import `valthorne.math.geometry.Dimensional`:
+
+```java
+Dimensional bounds = Window.getDimensional();
+float centerX = bounds.getX() + bounds.getWidth() * 0.5f;
+float centerY = bounds.getY() + bounds.getHeight() * 0.5f;
+```
+
+The shared adapter reports content origin `(0, 0)` and live cached dimensions, making it useful for layout calculations. It is not a saved rectangle. Its position setters move the desktop window even though its position getters remain zero, so use it as a bounds provider unless your caller intentionally controls the native window.
+
+## Use a native feature the wrapper does not expose
+
+For example, GLFW can request attention without directly requesting keyboard focus. Add:
+
+```java
+import static org.lwjgl.glfw.GLFW.glfwRequestWindowAttention;
+```
+
+In an application-thread notification action:
+
+```java
+long handle = Window.getAddress();
+if (handle != 0) glfwRequestWindowAttention(handle);
+```
+
+This is useful when a user-requested operation completes while another application is active. The desktop decides how to display the request. The handle is borrowed: do not destroy it or keep using it after shutdown. Avoid replacing callbacks owned by Valthorne, since that can disable its state tracking.
+
+If a worker finishes the operation, hand the window action back through `JGL.runTask(...)` as shown in the [JGL examples](JGL-and-JGLConfiguration#bring-a-background-result-back-to-the-game-loop).
+
+The [Window implementation](https://github.com/tehnewb/Valthorne/blob/main/src/main/java/valthorne/Window.java) contains the native calls behind these examples.
 
 [← JGL and JGLConfiguration](JGL-and-JGLConfiguration) · [Introduction](Home)
