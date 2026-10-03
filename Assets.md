@@ -16,7 +16,7 @@ In `init`:
 loading = Assets.loadAsync(TextureParameters.fromPath("assets/logo.png", "logo"), TextureData.class);
 ```
 
-This decodes image pixels; it does not upload a GPU texture. The default registry also handles sounds (`SoundParameters` → `SoundData`), fonts, and Tiled/LDtk maps. A request describes the source and loading options; the class argument specifies the result type.
+This decodes image pixels; it does not upload a GPU texture. The default registry also handles sounds (`SoundParameters` → `SoundData`), [fonts](Fonts), and Tiled/LDtk maps. A request describes the source and loading options; the class argument specifies the result type.
 
 ## Upload when ready
 

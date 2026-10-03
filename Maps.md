@@ -1,4 +1,4 @@
-[← Shaders](Shaders) · [Introduction →](Home)
+[← Shaders](Shaders) · [Fonts →](Fonts)
 
 Valthorne can load maps from **Tiled** and **LDtk**, then draw their tile layers through a `TextureBatch`. Map objects, entities, properties, and collision markers become data for your game logic; loading a map does not automatically create actors or physics bodies.
 
@@ -280,4 +280,4 @@ Editor file-format references: [Tiled TMX format](https://doc.mapeditor.org/en/s
 
 [Tiled package](https://github.com/tehnewb/Valthorne/tree/main/src/main/java/valthorne/graphics/map/tiled) · [LDtk package](https://github.com/tehnewb/Valthorne/tree/main/src/main/java/valthorne/graphics/map/ldtk)
 
-[← Shaders](Shaders) · [Introduction →](Home)
+[← Shaders](Shaders) · [Fonts →](Fonts)

@@ -15,3 +15,4 @@
 13. [Particles](Particles)
 14. [Shaders](Shaders)
 15. [Maps: Tiled and LDtk](Maps)
+16. [Fonts: Standard and Slug](Fonts)
