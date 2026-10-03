@@ -6,9 +6,9 @@ Start with the `MyGame` class from [Getting Started](Getting-Started#3-create-th
 
 ## Animate a sprite sheet
 
-Download [the example assets](https://raw.githubusercontent.com/wiki/tehnewb/Valthorne/examples/animation-example.zip), then extract the `assets` folder into your project's working directory. The original sheet contains four 32 × 32 frames in one row:
+Download [the supplied sword-attack sheet](https://raw.githubusercontent.com/wiki/tehnewb/Valthorne/images/sword-attack-sheet.png) and save it as `assets/animation/sword-attack.png` relative to your game's launch directory. It is **5616 × 207** pixels: **16 frames in one row**, each **351 × 207** pixels. This is the sheet used in the preview below.
 
-![Four animation frames](https://raw.githubusercontent.com/wiki/tehnewb/Valthorne/images/animation-sheet.png)
+Keep each frame's full transparent canvas. Cropping frames separately changes the character's anchor and can clip the sword swing.
 
 Add these imports to `MyGame`:
 
@@ -35,15 +35,15 @@ private boolean animationFinished; // Receives the optional finish callback.
 Add this to `init()`:
 
 ```java
-sheet = new Texture("assets/animation/pulse.png");
+sheet = new Texture("assets/animation/sword-attack.png");
 batch = new TextureBatch(100);
-TextureRegion[][] frames = TextureUtility.split(sheet, 1, 4);
+TextureRegion[][] frames = TextureUtility.split(sheet, 1, 16);
 animation = AnimationUtility.fromRegions(PlaybackMode.FORWARD, 0.8f, frames[0]);
-animation.loopCount(-1);
+animation.playOnce();
 animation.restart();
 ```
 
-`split(sheet, 1, 4)` means **one row, four columns**. The `0.8f` is the total duration of the four-frame forward sequence: each frame lasts 0.2 seconds. `loopCount(-1)` repeats indefinitely. A new animation does not loop automatically.
+`split(sheet, 1, 16)` means **one row, sixteen columns**. The `0.8f` is the total duration of the attack: each frame lasts 0.05 seconds. `playOnce()` configures a single attack, and `restart()` begins it. A new animation does not loop automatically.
 
 Add this to `update(float delta)`:
 
@@ -56,11 +56,11 @@ Replace the body of `render()` with:
 ```java
 Window.clear(Color.NAVY);
 batch.begin();
-animation.draw(batch, 24f, 80f, 96f, 96f);
+animation.draw(batch, 24f, 48f, 351f, 207f);
 batch.end();
 ```
 
-This draws the selected 32 × 32 frame at 96 × 96 units in the batch's coordinate system. Drawing does not advance playback; keep the update call in `update()`.
+This draws the selected 351 × 207 frame without stretching it. The character occupies only part of that transparent canvas; the extra space accommodates the sword. To enlarge it, scale both dimensions equally, for example 702 × 414. Drawing does not advance playback; keep the update call in `update()`.
 
 Add this to `dispose()`:
 
@@ -71,9 +71,9 @@ sheet.dispose();
 
 The sheet owns the texture. Regions and the animation borrow it; neither needs separate disposal. Keep the sheet alive while any animation uses its frames.
 
-Here is a capture of those drawing statements running through Valthorne's renderer:
+Here is a capture of those drawing statements running through Valthorne's renderer. The preview restarts the one-shot attack twice, holding the final pose briefly between attacks; your initial example plays it once:
 
-![Actual rendered animation](https://raw.githubusercontent.com/wiki/tehnewb/Valthorne/images/animation.gif)
+![Actual rendered animation](https://raw.githubusercontent.com/wiki/tehnewb/Valthorne/images/sword-attack.gif)
 
 ## Change playback
 
@@ -97,7 +97,7 @@ animation.loopCount(-1);
 animation.restart();
 ```
 
-Four frames play `0 → 1 → 2 → 3 → 2 → 1 → 0 → …`. Endpoints are not duplicated, so `getDuration()` still describes the forward sequence, not the full ping-pong cycle.
+The sixteen frames play `0 → 1 → … → 15 → 14 → … → 0 → …`. Endpoints are not duplicated, so `getDuration()` still describes the forward sequence, not the full ping-pong cycle. For an attack, forward one-shot playback usually looks more natural; ping-pong is useful for other effects.
 
 For a forward animation that plays once:
 
@@ -153,10 +153,15 @@ animation.setSpeed(2f);
 Instead of the original animation assignment in `init()`, use:
 
 ```java
-animation = AnimationUtility.fromRegions(PlaybackMode.FORWARD, new float[]{0.1f, 0.1f, 0.3f, 0.1f}, frames[0]);
+float[] durations = new float[frames[0].length];
+for (int i = 0; i < durations.length; i++)
+    durations[i] = 0.05f;
+durations[7] = 0.1f;
+durations[8] = 0.1f;
+animation = AnimationUtility.fromRegions(PlaybackMode.FORWARD, durations, frames[0]);
 ```
 
-Keep the following `loopCount(-1)` and `restart()` calls. This overload takes **one duration per frame**, in seconds. There must be exactly four durations for these four regions. Use non-null frames and finite, strictly positive durations.
+Keep the following `playOnce()` and `restart()` calls. This overload takes **one duration per frame**, in seconds. There must be exactly sixteen durations for these sixteen regions. This recipe holds frames 7 and 8 longer, making the total duration 0.9 seconds. Use non-null frames and finite, strictly positive durations.
 
 ## React when a one-shot finishes
 
@@ -193,18 +198,18 @@ animation.setFrame(2);
 animation.pause();
 ```
 
-For a paused preview at 0.35 seconds into the original forward sequence:
+For a paused preview at 0.375 seconds into the original forward sequence:
 
 ```java
 animation.setPlaybackMode(PlaybackMode.FORWARD);
-animation.time(0.35f);
+animation.time(0.375f);
 animation.pause();
 ```
 
 For placement stored on the animation, run this once after initialization:
 
 ```java
-animation.setBounds(24f, 80f, 96f, 96f);
+animation.setBounds(24f, 48f, 351f, 207f);
 animation.setRotation(15f);
 ```
 
@@ -230,4 +235,3 @@ Reverse timeline seeking has inconsistent timing ([#52](https://github.com/tehne
 
 [← Fonts](Fonts) · [Introduction →](Home)
 
-[Animation package](https://github.com/tehnewb/Valthorne/tree/main/src/main/java/valthorne/graphics/animation)
