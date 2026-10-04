@@ -1,4 +1,4 @@
-[← bgfx](BGFX) · [UI →](UI)
+[← bgfx](Shapes-‐-BGFX) · [UI →](UI)
 
 `Lighting2D` lights scene colors with point lights and 2D occluder shadows. Draw your world between `beginScene()` and `endScene()`, then draw unlit UI afterward.
 
@@ -264,4 +264,4 @@ These examples were rendered on Windows. See the [lighting source package](https
 
 ---
 
-[← bgfx](BGFX) · [UI →](UI)
+[← bgfx](Shapes-‐-BGFX) · [UI →](UI)

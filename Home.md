@@ -27,7 +27,7 @@ For example, entering a level might involve loading its map and images, placing 
 
 ### Graphics and maps
 
-Draw [images and sprites](Textures-and-Sprites), [shapes](BGFX), and text, with control over their position, size, rotation, color, and transparency. [Cameras](Camera) let you move around a larger world and zoom in or out. [Screen scaling](Viewport) helps the view fit different window sizes, including whole-number scaling for pixel art.
+Draw [images and sprites](Textures-and-Sprites), [shapes](Shapes-‐-BGFX), and text, with control over their position, size, rotation, color, and transparency. [Cameras](Camera) let you move around a larger world and zoom in or out. [Screen scaling](Viewport) helps the view fit different window sizes, including whole-number scaling for pixel art.
 
 You can load maps made in [Tiled](Maps) and [LDtk](Maps), draw their tile layers, and read the information attached to levels and objects. Animated tiles are supported for Tiled maps.
 
@@ -46,6 +46,10 @@ Layouts handle positioning and sizing, and [themes](UI) keep controls visually c
 ### Sound and music
 
 [Audio](Audio) supports WAV, OGG, and MP3, with both buffered and streaming playback. You can play short effects or longer music tracks, adjust volume, loop playback, pause, and seek. Ambient sound areas let a sound fade as the listener moves away from a place in the world.
+
+### Physics
+
+[Jolt 2D physics](Physics) adds gravity, collisions, bouncing bodies, moving platforms, joints, and deformable shapes. Attach physics to a shape and let the simulation update its position for drawing.
 
 ### Game behavior and resources
 

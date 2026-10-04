@@ -1,4 +1,4 @@
-[← Fonts](Fonts) · [bgfx →](BGFX)
+[← Fonts](Fonts) · [bgfx →](Shapes-‐-BGFX)
 
 An animation chooses which image to draw. Create it once in `init()`, advance it in `update(delta)`, and draw it inside a texture batch in `render()`.
 
@@ -233,4 +233,4 @@ In 1.0.0.3, a large update advances at most one positive-duration frame ([#51](h
 
 Reverse timeline seeking has inconsistent timing ([#52](https://github.com/tehnewb/Valthorne/issues/52)); the reverse recipe above uses `restart()` instead. A non-looping `BIDIRECTIONAL` animation finishes before its return trip ([#53](https://github.com/tehnewb/Valthorne/issues/53)), so use ping-pong with indefinite looping. All-zero looping durations can hang an update ([#54](https://github.com/tehnewb/Valthorne/issues/54)); always use positive durations.
 
-[← Fonts](Fonts) · [bgfx →](BGFX)
+[← Fonts](Fonts) · [bgfx →](Shapes-‐-BGFX)

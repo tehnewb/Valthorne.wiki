@@ -1,4 +1,4 @@
-[← PropertySet](PropertySet) · [Introduction →](Home)
+[← PropertySet](PropertySet) · [Physics →](Physics)
 Use a state machine when an actor should have one active behavior at a time: idle, running, attacking, or dead. Define the behaviors and transition rules once, start a state, and call `update(delta)` from your game loop.
 
 These examples use Java 25 and the published `io.github.tehnewb:Valthorne:1.0.0.3` dependency. All 16 state-package source files match that release.
@@ -291,4 +291,4 @@ All 21 Java blocks were compiled and exercised against the published dependency 
 
 ---
 
-[← PropertySet](PropertySet) · [Introduction →](Home)
+[← PropertySet](PropertySet) · [Physics →](Physics)
