@@ -1,6 +1,6 @@
 [← Camera](Camera) · [Audio →](Audio)
 
-A `Viewport` fits world coordinates into a rectangle of screen pixels. It decides how your game scales when the window changes size. These **1.0.0.4** snippets extend [Getting Started](Getting-Started); use [Assets](Assets)'s `logo` texture and `batch` if you want visible drawing.
+A `Viewport` fits world coordinates into a rectangle of screen pixels. It decides how your game scales when the window changes size. These **1.0.0.5** snippets extend [Getting Started](Getting-Started); use [Assets](Assets)'s `logo` texture and `batch` if you want visible drawing.
 
 ## Fit a fixed game world
 

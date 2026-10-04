@@ -2,7 +2,7 @@
 
 An animation chooses which image to draw. Create it once in `init()`, advance it in `update(delta)`, and draw it inside a texture batch in `render()`.
 
-Start with the `MyGame` class from [Getting Started](Getting-Started#3-create-the-application). The examples below show exactly where each addition belongs. They target Valthorne **1.0.0.4**; see the [animation source package](https://github.com/tehnewb/Valthorne/tree/main/src/main/java/valthorne/graphics/animation) for the complete API.
+Start with the `MyGame` class from [Getting Started](Getting-Started#3-create-the-application). The examples below show exactly where each addition belongs. They target Valthorne **1.0.0.5**; see the [animation source package](https://github.com/tehnewb/Valthorne/tree/main/src/main/java/valthorne/graphics/animation) for the complete API.
 
 ## Animate a sprite sheet
 
@@ -229,7 +229,7 @@ Each `Animation` has its own playback state. These two players share frame defin
 
 ## Release limitations
 
-In 1.0.0.4, a large update advances at most one positive-duration frame ([#51](https://github.com/tehnewb/Valthorne/issues/51)). Normal small frame updates work, but stalls can make animation lag; do not rely on this release for precise large-delta catch-up.
+In 1.0.0.5, a large update advances at most one positive-duration frame ([#51](https://github.com/tehnewb/Valthorne/issues/51)). Normal small frame updates work, but stalls can make animation lag; do not rely on this release for precise large-delta catch-up.
 
 Reverse timeline seeking has inconsistent timing ([#52](https://github.com/tehnewb/Valthorne/issues/52)); the reverse recipe above uses `restart()` instead. A non-looping `BIDIRECTIONAL` animation finishes before its return trip ([#53](https://github.com/tehnewb/Valthorne/issues/53)), so use ping-pong with indefinite looping. All-zero looping durations can hang an update ([#54](https://github.com/tehnewb/Valthorne/issues/54)); always use positive durations.
 
