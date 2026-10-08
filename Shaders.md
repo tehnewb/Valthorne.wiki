@@ -1,6 +1,6 @@
 [← Particles](Particles) · [Maps →](Maps)
 
-A shader changes how geometry and images appear when drawn. Start with a built-in sprite effect; write GLSL only when you need a different result. These examples use **Valthorne 1.2.2.0** and extend `MyGame` from [Getting Started](Getting-Started#3-create-the-application).
+A shader changes how geometry and images appear when drawn. Start with a built-in sprite effect; write GLSL only when you need a different result. These examples use **Valthorne 1.2.3.0** and extend `MyGame` from [Getting Started](Getting-Started#3-create-the-application).
 
 Shaders need an active OpenGL context. Create them in `init()`, reuse them during rendering, and dispose them in the application's `dispose()` callback. A shader does not own the textures or sprites drawn through it.
 
