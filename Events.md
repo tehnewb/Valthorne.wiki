@@ -1,6 +1,6 @@
 [← JGL and configuration](JGL-and-JGLConfiguration) · [Window →](Window)
 
-Events let your application react when something happens: a key is released, the window resizes, or a file is dropped. These examples use the JGL event system and target **1.2.0.3**. Add the snippets to the shared application from [Getting Started](Getting-Started); there is no second demo application to set up.
+Events let your application react when something happens: a key is released, the window resizes, or a file is dropped. These examples use the JGL event system and target **1.2.0.4**. Add the snippets to the shared application from [Getting Started](Getting-Started); there is no second demo application to set up.
 
 Use events for individual actions and polling for held state. [Mouse and Keyboard](Mouse-and-Keyboard) covers movement, clicking, dragging, and text-entry recipes.
 

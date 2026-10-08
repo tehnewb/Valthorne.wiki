@@ -1,6 +1,6 @@
 [← Introduction](Home) · [JGL and JGLConfiguration →](JGL-and-JGLConfiguration)
 
-This guide takes you from an empty Java project to a running Valthorne window. You can use either Gradle or Maven; both examples track Valthorne **1.2.0.3**, the current project version from [`gradle.properties`](https://github.com/tehnewb/Valthorne/blob/main/gradle.properties). A development version may not yet be published to Maven Central.
+This guide takes you from an empty Java project to a running Valthorne window. You can use either Gradle or Maven; both examples track Valthorne **1.2.0.4**, the current project version from [`gradle.properties`](https://github.com/tehnewb/Valthorne/blob/main/gradle.properties). A development version may not yet be published to Maven Central.
 
 1. [Install Java](#1-install-java)
 2. [Add Valthorne](#2-add-valthorne)
@@ -49,7 +49,7 @@ repositories {
 }
 
 dependencies {
-    implementation 'io.github.tehnewb:Valthorne:1.2.0.3'
+    implementation 'io.github.tehnewb:Valthorne:1.2.0.4'
 }
 
 java {
@@ -107,7 +107,7 @@ Create this `pom.xml` in your project folder:
         <dependency>
             <groupId>io.github.tehnewb</groupId>
             <artifactId>Valthorne</artifactId>
-            <version>1.2.0.3</version>
+            <version>1.2.0.4</version>
         </dependency>
     </dependencies>
 

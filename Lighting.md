@@ -2,7 +2,7 @@
 
 `Lighting2D` lights scene colors with point lights and 2D occluder shadows. Draw your world between `beginScene()` and `endScene()`, then draw unlit UI afterward.
 
-The canonical checkout version is **1.2.0.3**. These examples were compiled and rendered against the available Maven Central **1.2.0.3** artifact; the thirteen lighting source files match that release. The four-part 1.0.0.3 artifact was unavailable when checked. Extend `MyGame` from [Getting Started](Getting-Started#3-create-the-application).
+The canonical checkout version is **1.2.0.4**. These examples were compiled and rendered against the available Maven Central **1.2.0.4** artifact; the thirteen lighting source files match that release. The four-part 1.0.0.3 artifact was unavailable when checked. Extend `MyGame` from [Getting Started](Getting-Started#3-create-the-application).
 
 ## Light a room and cast a wall shadow
 
