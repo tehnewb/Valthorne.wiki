@@ -2,7 +2,7 @@
 
 A particle effect draws many small images that move, change appearance, and disappear. `ParticleSystem` manages those particles; its `ParticleEmitter` controls how new ones are created. You configure the effect once, update it each frame, and draw it when needed.
 
-These examples target **Valthorne 1.2.0.0** and extend the `MyGame` skeleton from [Getting Started](Getting-Started#3-create-the-application). Complete the first recipe, then try the optional changes below.
+These examples target **Valthorne 1.2.0.1** and extend the `MyGame` skeleton from [Getting Started](Getting-Started#3-create-the-application). Complete the first recipe, then try the optional changes below.
 
 ## Create a small rising effect
 
@@ -139,7 +139,7 @@ particles.getEmitter()
         .setWind(20f, 0f);
 ```
 
-Velocity specifies a **speed range**, not X/Y components. Direction is a degree range: zero points right and 90 points up with the default projection. Gravity and wind are accelerations in drawing units per second squared. In 1.2.0.0, gravity uses only its Y argument and wind uses only its X argument.
+Velocity specifies a **speed range**, not X/Y components. Direction is a degree range: zero points right and 90 points up with the default projection. Gravity and wind are accelerations in drawing units per second squared. In 1.2.0.1, gravity uses only its Y argument and wind uses only its X argument.
 
 Lifetime, initial velocity, size, scale endpoints, rotation settings, and colors are captured by each particle when it spawns. Changes to those settings affect future particles. Gravity and wind are read during each update, so changing them also affects particles already alive.
 
@@ -155,7 +155,7 @@ Color channels range from zero to one. The system interpolates between the endpo
 
 ![Looping native capture of forty orange sparks spreading, falling, shrinking, and fading.](https://raw.githubusercontent.com/wiki/tehnewb/Valthorne/images/particle-burst.gif)
 
-This two-second capture combines the one-shot burst of 40 particles with the all-direction sparks and orange-to-red color settings above. It uses the first recipe's lifetime, size, and shrinking scale, with continuous emission disabled. The effect is centered in the capture and uses a [white dot texture](https://raw.githubusercontent.com/wiki/tehnewb/Valthorne/images/example-particle.png). Frames come from Valthorne 1.2.0.0 updates at 1/30 second; particle paths vary randomly.
+This two-second capture combines the one-shot burst of 40 particles with the all-direction sparks and orange-to-red color settings above. It uses the first recipe's lifetime, size, and shrinking scale, with continuous emission disabled. The effect is centered in the capture and uses a [white dot texture](https://raw.githubusercontent.com/wiki/tehnewb/Valthorne/images/example-particle.png). Frames come from Valthorne 1.2.0.1 updates at 1/30 second; particle paths vary randomly.
 
 ### Stretch and rotate
 
