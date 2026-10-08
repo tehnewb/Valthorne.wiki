@@ -1,6 +1,6 @@
 [← Getting Started](Getting-Started) · [Events →](Events)
 
-`JGL` runs your application. `JGLConfiguration` describes the window and native systems to create. These examples use **1.2.0.2** and the `MyGame` skeleton from [Getting Started](Getting-Started). Merge snippets into that class; do not create another application for each task.
+`JGL` runs your application. `JGLConfiguration` describes the window and native systems to create. These examples use **1.2.0.3** and the `MyGame` skeleton from [Getting Started](Getting-Started). Merge snippets into that class; do not create another application for each task.
 
 For event handlers, priorities, custom events, and listener cleanup, see the [Events guide](Events).
 
