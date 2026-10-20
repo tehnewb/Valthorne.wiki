@@ -1,6 +1,6 @@
 [← Events](Events) · [Mouse and Keyboard →](Mouse-and-Keyboard)
 
-`Window` controls the single native window created by JGL. These examples target **1.2.4.3** and extend the [Getting Started](Getting-Started) application. Call window operations on the application thread after startup.
+`Window` controls the single native window created by JGL. These examples target **1.2.4.4** and extend the [Getting Started](Getting-Started) application. Call window operations on the application thread after startup.
 
 ## Clear the frame
 
@@ -124,7 +124,7 @@ The native setter copies pixels during the call; release the temporary decoded i
 
 ## Advanced: framebuffer pixels and projection
 
-Logical window sizes and actual framebuffer pixels can differ on high-DPI displays. **1.2.4.3** initializes a native viewport using logical dimensions ([#4](https://github.com/tehnewb/Valthorne/issues/4)). Use [Viewport](Viewport)'s physical-pixel setup for drawing and picking.
+Logical window sizes and actual framebuffer pixels can differ on high-DPI displays. **1.2.4.4** initializes a native viewport using logical dimensions ([#4](https://github.com/tehnewb/Valthorne/issues/4)). Use [Viewport](Viewport)'s physical-pixel setup for drawing and picking.
 
 For a direct full-frame renderer, import `org.lwjgl.BufferUtils` and `java.nio.IntBuffer`; statically import `glfwGetFramebufferSize` from `org.lwjgl.glfw.GLFW` and `glViewport` from `org.lwjgl.opengl.GL11`. Add reusable fields:
 
