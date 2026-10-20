@@ -1,7 +1,7 @@
 [← PropertySet](PropertySet) · [Physics →](Physics)
 Use a state machine when an actor should have one active behavior at a time: idle, running, attacking, or dead. Define the behaviors and transition rules once, start a state, and call `update(delta)` from your game loop.
 
-These examples use Java 25 and the published `io.github.tehnewb:Valthorne:1.2.4.2` dependency. All 16 state-package source files match that release.
+These examples use Java 25 and the published `io.github.tehnewb:Valthorne:1.2.4.3` dependency. All 16 state-package source files match that release.
 
 Put statement recipes inside the setup, input-handler, or update methods described below. They reuse `scout` and `machine`. Add optional state definitions and rules during setup, before starting your normal update loop and before freezing the graph.
 
