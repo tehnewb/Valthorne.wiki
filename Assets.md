@@ -1,6 +1,6 @@
 [← Mouse and Keyboard](Mouse-and-Keyboard) · [Camera →](Camera)
 
-`Assets` loads data on workers and caches it by a request key. Start with a built-in loader; most games do not need a custom loader. These examples target **1.2.4.0** and extend the [Getting Started](Getting-Started) application.
+`Assets` loads data on workers and caches it by a request key. Start with a built-in loader; most games do not need a custom loader. These examples target **1.2.4.1** and extend the [Getting Started](Getting-Started) application.
 
 ## Load a built-in asset
 
