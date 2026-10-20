@@ -2,7 +2,7 @@
 
 A **texture** holds an image on the GPU. A **sprite** gives that image a position, size, rotation, and tint. A **texture batch** draws many images together. Start with these three; add a **texture region** when you need part of an image, such as one frame from a sprite sheet.
 
-These examples use Valthorne **1.2.4.4** and the `MyGame` skeleton from [Getting Started](Getting-Started#3-create-the-application). Each snippet says where it belongs. Complete the first recipe before trying the optional changes below.
+These examples use Valthorne **1.3.0.0** and the `MyGame` skeleton from [Getting Started](Getting-Started#3-create-the-application). Each snippet says where it belongs. Complete the first recipe before trying the optional changes below.
 
 ## Draw your first sprite
 
@@ -106,7 +106,7 @@ player.setFlipX(true);
 player.setVisible(false);
 ```
 
-Pass `false` to undo the flip, and `true` to show it again. Keep using `player.draw(batch)` so the sprite's visibility is respected. Calling `batch.draw(player)` directly does not check its visibility in 1.2.4.4.
+Pass `false` to undo the flip, and `true` to show it again. Keep using `player.draw(batch)` so the sprite's visibility is respected. Calling `batch.draw(player)` directly does not check its visibility in 1.3.0.0.
 
 ![A sprite before changes, then scaled and rotated, tinted, and horizontally flipped.](https://raw.githubusercontent.com/wiki/tehnewb/Valthorne/images/sprite-comparison.png)
 
@@ -185,7 +185,7 @@ playerTexture.setFilter(TextureFilter.LINEAR_MIPMAP_LINEAR);
 
 This creates smaller mipmap levels and uses them for minification. It costs additional texture memory. Change filtering during setup, outside an active batch. The setting belongs to the texture, so every region and sprite sharing it uses the same filter.
 
-Textures default to clamping at their edges. Valthorne 1.2.4.4 has no high-level wrap setter or pixel-update method on `Texture`. Repeating UVs and updating GPU pixels require native OpenGL calls and explicit state management; they are unnecessary for ordinary sprites. Editing `TextureData.buffer()` alone does not update the GPU image. Finish any active batch before changing GPU image contents, and regenerate mipmaps after a native pixel update if that texture uses them.
+Textures default to clamping at their edges. Valthorne 1.3.0.0 has no high-level wrap setter or pixel-update method on `Texture`. Repeating UVs and updating GPU pixels require native OpenGL calls and explicit state management; they are unnecessary for ordinary sprites. Editing `TextureData.buffer()` alone does not update the GPU image. Finish any active batch before changing GPU image contents, and regenerate mipmaps after a native pixel update if that texture uses them.
 
 ## Know which object owns the image
 
@@ -201,9 +201,9 @@ The first recipe deliberately keeps one texture owner. These construction choice
 
 `TextureData` is decoded CPU-side RGBA pixel data. Loading it does not create a GPU texture; converting it to a `Texture` does. The [Assets](Assets) page shows background decoding and uploading on the render thread, along with cache ownership. Follow that workflow when images need to be packaged, shared, or loaded asynchronously.
 
-In 1.2.4.4, avoid replacing an internally owning sprite's region with one from another texture ([issue #40](https://github.com/tehnewb/Valthorne/issues/40)). Its ownership flag stays attached to the sprite, so disposal can delete the replacement texture while leaving the original allocated. Use the borrowing constructors shown here when switching regions or sharing images.
+In 1.3.0.0, avoid replacing an internally owning sprite's region with one from another texture ([issue #40](https://github.com/tehnewb/Valthorne/issues/40)). Its ownership flag stays attached to the sprite, so disposal can delete the replacement texture while leaving the original allocated. Use the borrowing constructors shown here when switching regions or sharing images.
 
-For many separate images, `TextureAtlas` can pack them into one texture, and `TexturePacker` supports manually placed copies. In 1.2.4.4, their generated pixel data has an unresolved [allocation and disposal ownership problem](https://github.com/tehnewb/Valthorne/issues/39), so this guide uses existing image files instead. Framebuffers, custom shaders, and animation timing are separate topics.
+For many separate images, `TextureAtlas` can pack them into one texture, and `TexturePacker` supports manually placed copies. In 1.3.0.0, their generated pixel data has an unresolved [allocation and disposal ownership problem](https://github.com/tehnewb/Valthorne/issues/39), so this guide uses existing image files instead. Framebuffers, custom shaders, and animation timing are separate topics.
 
 Also, `TextureData.dispose()` frees loaded native pixels but retains bookkeeping entries for their buffers ([issue #37](https://github.com/tehnewb/Valthorne/issues/37)). Continue disposing owned resources normally, and reuse loaded images rather than repeatedly loading them in the frame loop.
 
