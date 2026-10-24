@@ -2,7 +2,7 @@
 
 Use `AdaptiveFont` for new UI and game text. One loaded font handles small labels, large headings, zooming and rotation. HarfBuzz shapes the text; the renderer selects hinted FreeType coverage for axis-aligned text up to 48 physical pixels per em and MSDF for larger or transformed text. You do not need to switch font objects when the text changes size.
 
-These examples were checked against [source revision 06a4adf](https://github.com/tehnewb/Valthorne/tree/06a4adffe334ebe25f881201b4e45659054d4b0b), version **1.4.3.0**, using Java 25. That version was not yet available on Maven Central on October 24, 2026, so the download includes the exact source used to build and test the examples.
+These examples were checked against [source revision 53fa09a](https://github.com/tehnewb/Valthorne/tree/53fa09ad05be430ead52c253e70f9c44e703cfaf), using Java 25. The download includes the exact source used to build and test the examples, including adaptive FontStyler support, so it does not depend on that snapshot being published to Maven Central.
 
 ## Run the example
 
@@ -85,7 +85,7 @@ The rotated overload takes radians and chooses scalable rendering automatically:
 font.draw(batch, "Rotated text", 360, 320, 40, 0.12f, Color.WHITE);
 ```
 
-Glyph preparation runs in the background. A new character, size or hinting mode can initially display a provisional image, then sharpen as prepared images are uploaded during drawing. Continue rendering normally; do not sleep on the render thread. The prewarm range is a preparation request, not a restriction on characters that can be drawn. The selected font must still contain the characters you need; a single font is not a universal fallback collection.
+Small text is rasterized at its requested physical resolution when needed. Scalable glyph images prepare in the background; large text can temporarily use coverage at an appropriate resolution until those images are ready. Continue rendering normally; do not sleep on the render thread. The prewarm range is a preparation request, not a restriction on characters that can be drawn. The selected font must still contain the characters you need; a single font is not a universal fallback collection.
 
 ## Measure and center text
 
@@ -218,12 +218,207 @@ bitmap.dispose();
 
 After disposing the borrowing wrapper, drop all references to `bitmapData`. JVM-managed direct font/atlas buffers can then be reclaimed by their cleaners; the workaround avoids unsafe explicit cleanup and does not provide deterministic release. Prefer the adaptive API for new code, whose normal disposal is exercised by this example.
 
+## Style glyphs with FontStyler
+
+`FontStyler` works with both `AdaptiveFont` and the fixed-size bitmap `Font`. It can change glyph color, offset, scale or visibility while drawing. Install a callback once; update its animation state once per frame. Keep callbacks free of side effects: shadows, outlines and additional draws can invoke them more than once for the same character.
+
+For `AdaptiveFont`, assign a callback with `setStyler(callback)` and remove it with `setStyler(null)`. The callback also affects existing retained runs and UI controls borrowing that font. Adaptive context character indices are the original UTF-16 cluster starts; ligatures use their first source character. `glyphIndex()` follows visual glyph order and `lineIndex()` source line order. Styling changes quads without changing shaping, wrapping, measurement or caret geometry. Fractional offsets stay smooth; scaled glyphs automatically request MSDF. Do not recursively draw the same font or mutate its resources from the callback.
+
+`TextRun.drawStyled` remains useful for span coloring without a callback. When combined with a styler, an explicit callback color overrides the span color or draw tint. A callback that only moves or hides glyphs leaves the span color intact.
+
+Adaptive FontStyler support was added in [8bccbd5](https://github.com/tehnewb/Valthorne/commit/8bccbd5). The download on this page includes that support; older releases may lack it.
+
+This is a separate example application using the same lifecycle and font asset as the earlier recipes. Its fields replace the earlier example fields rather than being added twice. Import these types:
+
+<!-- styler:imports -->
+```java
+import valthorne.Application;
+import valthorne.JGL;
+import valthorne.JGLConfiguration;
+import valthorne.Window;
+import valthorne.graphics.Color;
+import valthorne.graphics.font.Font;
+import valthorne.graphics.font.FontData;
+import valthorne.graphics.font.FontStyler;
+import valthorne.graphics.font.TextRun;
+import valthorne.graphics.font.adaptive.AdaptiveFont;
+import valthorne.graphics.font.adaptive.AdaptiveFontData;
+import valthorne.graphics.texture.TextureBatch;
+```
+
+### Highlight a word
+
+Declare the fields below. The callback colors the first seven UTF-16 positions of `"Warning: low health"`. `charIndex()` is the position in the source string, including preceding spaces; it is not a grapheme counter. `GlyphStyle` resets before each callback, so other characters retain the draw tint without an `else` branch.
+
+<!-- styler:fields -->
+```java
+private FontData bitmapData; // Shared CPU data, using the bitmap cleanup workaround.
+private Font bitmap; // Owned texture wrapper borrowing bitmapData.
+private TextureBatch batch; // Reused drawing destination.
+private AdaptiveFont adaptive; // Owned scalable font using the same callbacks.
+private TextRun adaptiveTitle; // Retained layout borrowing adaptive.
+private float phase; // Wave phase in radians, updated once per frame.
+private float revealProgress; // Number of source positions revealed so far.
+private int visibleCharacters; // Whole UTF-16 positions visible this frame.
+private String revealText = "Your adventure begins..."; // Unchanged text; no per-frame substring.
+private final FontStyler highlight = (style, context) -> {
+    if (context.charIndex() < 7) style.setColor(Color.RED);
+}; // Reused callback that highlights the leading word.
+private final FontStyler wave = (style, context) -> {
+    style.setOffsetY((float) Math.sin(phase + context.charIndex() * 0.5f) * 4);
+}; // Reused callback that offsets glyphs without changing layout.
+private final FontStyler reveal = (style, context) -> {
+    if (context.charIndex() >= visibleCharacters) style.hide();
+}; // Reused callback that hides unrevealed characters.
+```
+
+Create the resources in `init()`:
+
+<!-- styler:setup -->
+```java
+batch = new TextureBatch(1024);
+bitmapData = FontData.load("assets/fonts/ABeeZee-Regular.ttf", 32, 32, 95);
+bitmap = new Font(bitmapData);
+bitmap.setStyler(highlight);
+```
+
+Inside `render()`, begin the batch, draw, then end it:
+
+<!-- styler:highlightDraw -->
+```java
+bitmap.draw(batch, "Warning: low health", 40, 300, Color.WHITE);
+```
+
+Do not retain the callback's `style` or `context`: the renderer reuses both objects. `style.setColor` replaces the pass tint; it does not multiply it. The callback itself creates no temporary color objects.
+
+### Use the same callbacks with AdaptiveFont
+
+Create the font once in `init()` (the shared fields and callbacks are above):
+
+<!-- styler:adaptiveSetup -->
+```java
+adaptive = AdaptiveFontData.load("assets/fonts/ABeeZee-Regular.ttf")
+        .asFont();
+adaptiveTitle = adaptive.createRun("Warning: low health", 32);
+adaptive.setStyler(highlight);
+```
+
+Inside an active batch, this draws all three effects. Switching callbacks here lets the demo compare them; a normal label selects its effect once when its state changes. Advance `phase` and `visibleCharacters` using the update recipes below.
+
+<!-- styler:adaptiveDraw -->
+```java
+adaptive.setStyler(highlight);
+adaptiveTitle.draw(batch, 40, 300, Color.WHITE);
+adaptive.setStyler(wave);
+adaptive.draw(batch, "A gentle wave", 40, 210, 32, Color.WHITE);
+adaptive.setStyler(reveal);
+adaptive.draw(batch, revealText, 40, 120, 32, Color.WHITE);
+adaptive.setStyler(null);
+adaptive.draw(batch, "Plain text after setStyler(null)", 40, 35, 32, Color.WHITE);
+```
+
+There is no `AdaptiveFont.clearStyler()` method in this revision. Use `setStyler(null)` to return to its ordinary drawing path. Dispose `adaptive` after the final batch ends, just like any other owned adaptive font.
+
+### Make letters wave
+
+Select the callback once when enabling the effect:
+
+<!-- styler:waveSetup -->
+```java
+bitmap.setStyler(wave);
+```
+
+Advance the phase in `update(float delta)`; `delta` is seconds:
+
+<!-- styler:waveUpdate -->
+```java
+phase += delta * 5;
+```
+
+Draw normally inside the active batch:
+
+<!-- styler:waveDraw -->
+```java
+bitmap.draw(batch, "A gentle wave", 40, 210, Color.WHITE);
+```
+
+The four-pixel offset is visual only: it does not change advances or measured width/height. Leave extra vertical room for the wave. Scaling a glyph with `setScale` similarly changes its drawn quad without reflowing neighboring glyphs.
+
+### Reveal text over time
+
+When starting or restarting the reveal, select its callback and reset the counters:
+
+<!-- styler:revealSetup -->
+```java
+revealProgress = 0;
+visibleCharacters = 0;
+bitmap.setStyler(reveal);
+```
+
+In `update(float delta)`, reveal 12 source positions per second:
+
+<!-- styler:revealUpdate -->
+```java
+revealProgress = Math.min(revealText.length(), revealProgress + delta * 12);
+visibleCharacters = (int) revealProgress;
+```
+
+Draw the entire unchanged source string:
+
+<!-- styler:revealDraw -->
+```java
+bitmap.draw(batch, revealText, 40, 120, Color.WHITE);
+```
+
+Hidden glyphs retain their advances, so the text does not shift as it appears. This simple recipe targets the ASCII text in the example. Arbitrary Unicode typewriter effects need grapheme-aware reveal boundaries and a font/layout system that supports the required characters.
+
+### Shadows, outlines and switching effects
+
+The active callback applies to every draw made with that bitmap `Font`, including the retained `setText`/`draw(batch)` path. Only one callback is assigned at a time; calling `setStyler` replaces it. To combine effects, put both operations in one callback.
+
+You can enable a shadow and outline once during setup:
+
+<!-- styler:effects -->
+```java
+bitmap.setShadow(2, -2, new Color(0.2f, 0.2f, 0.2f, 1));
+bitmap.setOutline(1, Color.WHITE);
+```
+
+Wave offsets and visibility affect fill, shadow and outline geometry. Hidden letters have no shadow or outline. **Color behavior differs:** `style.setColor` overrides both fill and shadow colors, but the outline keeps its configured color. Consequently the red highlight callback also makes the highlighted shadow red. For a dark shadow with a wave, use the geometry-only wave callback. Outline rendering submits additional glyph copies, so keep the radius modest.
+
+Return to plain rendering:
+
+<!-- styler:clear -->
+```java
+bitmap.clearStyler();
+bitmap.disableShadow();
+bitmap.disableOutline();
+```
+
+Clearing a styler alone does not disable previously enabled shadows or outlines. All style effects are visual; `getWidth`/`getHeight` still report the underlying layout dimensions.
+
+After the final batch has ended, release the resources you own:
+
+<!-- styler:cleanup -->
+```java
+bitmap.dispose();
+bitmapData = null;
+adaptive.dispose();
+batch.dispose();
+```
+
+This uses the same borrowing bitmap constructor and [issue #39](https://github.com/tehnewb/Valthorne/issues/39) cleanup workaround documented above. Do not call `bitmapData.dispose()` at this revision. The JVM-managed CPU buffers become eligible for cleaner/GC reclamation after all references are dropped; adaptive fonts remain the recommended choice for new scalable text.
+
+![FontStyler highlighting, wave, partial reveal and cleared styling on AdaptiveFont](https://raw.githubusercontent.com/wiki/tehnewb/Valthorne/images/font-styler.png)
+
+The [runnable font download](https://raw.githubusercontent.com/wiki/tehnewb/Valthorne/examples/fonts-example.zip) includes `FontStylerExample.java`; run its `main` method from your IDE to see the effects animate. It uses the included ABeeZee font. The class includes the bitmap recipes too. The demo switches callbacks between rows so you can compare all three effects in one frame; an ordinary label selects its callback once when the effect changes.
+
 ## Migrating older examples
 
 Slug has been removed. Replace `SlugFont` and its loading classes with `AdaptiveFontData`, `AdaptiveFontParameters` and `AdaptiveFont`. Set size on the rendering font, not on its loading parameters. Use `TextFont` and `TextRun` when sharing UI rendering or layout code. UI keys are `NanoText.FONT`, `NanoText.HEADING_FONT` and `NanoText.CODE_FONT`.
 
-The adaptive API does not expose every bitmap effect method. Use its draw tint or retained styled spans for coloring; do not paste bitmap `setOutline` or `setShadow` calls onto `AdaptiveFont`.
+Both `Font` and `AdaptiveFont` support `FontStyler` for per-glyph color, offsets, scale and visibility. Adaptive text also supports retained colored spans. Bitmap convenience methods `setOutline` and `setShadow` are separate features; those methods are not available on `AdaptiveFont`.
 
-Source: [adaptive font API](https://github.com/tehnewb/Valthorne/tree/06a4adffe334ebe25f881201b4e45659054d4b0b/src/main/java/valthorne/graphics/font/adaptive), [shared text API](https://github.com/tehnewb/Valthorne/tree/06a4adffe334ebe25f881201b4e45659054d4b0b/src/main/java/valthorne/graphics/font).
+Source: [adaptive font API](https://github.com/tehnewb/Valthorne/tree/53fa09ad05be430ead52c253e70f9c44e703cfaf/src/main/java/valthorne/graphics/font/adaptive), [shared text API](https://github.com/tehnewb/Valthorne/tree/53fa09ad05be430ead52c253e70f9c44e703cfaf/src/main/java/valthorne/graphics/font).
 
 [← Maps](Maps) · [Animation →](Animation)
