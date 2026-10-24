@@ -35,7 +35,7 @@ You can load maps made in [Tiled](Maps) and [LDtk](Maps), draw their tile layers
 
 [Animation](Animation) controls how a sequence of images plays, including its timing, direction, and repetition. [Particles](Particles) can be configured for effects such as sparks, smoke, and rain. [Lighting](Lighting) adds lights and shadows to a scene, while [image effects](Shaders) provide blur, glow, outlines, flashes, and water-like distortion.
 
-[Text rendering](Fonts) includes bitmap fonts and scalable letter outlines, along with options for styled and animated lettering.
+[Text rendering](Fonts) includes bitmap fonts and adaptive text that combines hinted small lettering with scalable rendering at larger sizes. Text shaping, reusable layouts, and styling help with menus, dialogue, and HUDs.
 
 ### Menus and interfaces
 

@@ -1,257 +1,229 @@
 [← Maps](Maps) · [Animation →](Animation)
 
-Valthorne offers two text renderers. **`Font`** bakes characters into a bitmap texture at a chosen pixel height. **`SlugFont`** stores glyph curves and evaluates their coverage while drawing. Both draw inside a `TextureBatch`; choose bitmap text for a known display size, or Slug when text needs to remain clear across changing sizes and zoom.
+Use `AdaptiveFont` for new UI and game text. One loaded font handles small labels, large headings, zooming and rotation. HarfBuzz shapes the text; the renderer selects hinted FreeType coverage for axis-aligned text up to 48 physical pixels per em and MSDF for larger or transformed text. You do not need to switch font objects when the text changes size.
 
-These examples target **1.4.2.0** and extend `MyGame` from [Getting Started](Getting-Started#3-create-the-application). Pick either first recipe, then try the optional layout examples. Loading does not supply text shaping or a complete UI layout engine.
+These examples were checked against [source revision 06a4adf](https://github.com/tehnewb/Valthorne/tree/06a4adffe334ebe25f881201b4e45659054d4b0b), version **1.4.2.0**, using Java 25. That version was not yet available on Maven Central on October 24, 2026, so the download includes the exact source used to build and test the examples.
 
-## Example font and actual output
+## Run the example
 
-The [font example bundle](https://raw.githubusercontent.com/wiki/tehnewb/Valthorne/examples/fonts-example.zip) contains unmodified **ABeeZee Regular** and its SIL Open Font License. Extract its `assets/fonts` folder into your project root. The source is the [Google Fonts ABeeZee package](https://github.com/google/fonts/tree/main/ofl/abeezee); keep the supplied copyright/license when redistributing it. You can use your own supported font file instead.
+[Download the runnable font example](https://raw.githubusercontent.com/wiki/tehnewb/Valthorne/examples/fonts-example.zip). The project includes the licensed ABeeZee font and a complete application in `examples/FontExample.java`. Use `gradlew.bat run` on Windows or `sh gradlew run` on macOS/Linux, or run `FontExample.main` from your IDE after importing the Gradle project. Its font file is `assets/fonts/ABeeZee-Regular.ttf`; start the application with the project directory as the working directory. The example draws small and large text together, plus rotated text, using one font.
 
-![Actual bitmap and Slug rendering at normal and enlarged sizes](https://raw.githubusercontent.com/wiki/tehnewb/Valthorne/images/fonts-comparison.png)
+![Adaptive font at several sizes and angles](https://raw.githubusercontent.com/wiki/tehnewb/Valthorne/images/adaptive-font.png)
 
-This comparison uses the same font and text. The bitmap is baked at 32 pixels and enlarged for the second row; Slug uses corresponding em sizes without rebaking. Baselines and ascender-to-descender sizes are aligned; the two APIs do not assign the same meaning to a numeric size. Only labels were added after native framebuffer capture.
+This is an actual Windows OpenGL capture after background glyph preparation completed. The example was compiled and run on Windows; other platforms were not runtime-tested. The included launch task sets the required macOS first-thread option. ABeeZee is distributed under the included SIL Open Font License; keep that license when redistributing the font.
 
-## Draw bitmap text with Font
+## Load once, draw at any size
 
-**Release limitation:** `FontData` currently wraps a JVM-managed atlas buffer in `TextureData`, whose disposal uses STB's allocator ([issue #39](https://github.com/tehnewb/Valthorne/issues/39)). `new Font(path, size)` immediately takes that problematic disposal path. The recipe below uses explicit data and a borrowing renderer. Dispose the renderer's GPU resources, then drop the data reference; do **not** call `FontData.dispose()` on this generated atlas in 1.4.2.0. This is a version workaround, not the intended long-term ownership pattern.
-
-Add these imports to `MyGame.java`:
+Imports for the short recipes below:
 
 ```java
+import valthorne.JGL;
+import valthorne.asset.Assets;
+import valthorne.graphics.Color;
 import valthorne.graphics.font.Font;
 import valthorne.graphics.font.FontData;
+import valthorne.graphics.font.TextFont;
+import valthorne.graphics.font.TextRun;
+import valthorne.graphics.font.adaptive.AdaptiveFont;
+import valthorne.graphics.font.adaptive.AdaptiveFontData;
+import valthorne.graphics.font.adaptive.AdaptiveFontParameters;
+import valthorne.graphics.font.adaptive.FontHinting;
 import valthorne.graphics.texture.TextureBatch;
+import valthorne.ui.NanoText;
+import valthorne.ui.nodes.nano.NanoLabel;
 ```
 
-Add fields before the methods:
+`AdaptiveFontData` contains encoded font bytes and no graphics resources. Its load methods accept a filesystem path or bytes. Use a scalable TTF or OTF file; collections and WOFF are also supported, while WOFF2 and bitmap-only fonts are not. Collections use their first face, and variable fonts use their default axes. Create the rendering font on the graphics thread, after the window has initialized. Store the returned `font` and reuse it across frames.
 
+In an application or scene, declare these fields (only the bitmap section needs the last two):
+
+<!-- fields -->
 ```java
-private FontData bitmapData; // JVM-backed atlas and metrics retained for the font.
-private Font bitmap; // Owns its GPU atlas and borrows bitmapData.
-private TextureBatch bitmapBatch; // Application-owned drawing resources.
+private AdaptiveFont font; // Owned rendering font, created during init.
+private TextureBatch batch; // Owned batch, reused every frame.
+private TextRun run; // Retained layout borrowing the adaptive font.
+private FontData bitmapData; // CPU data for the optional bitmap recipe.
+private Font bitmap; // GPU font wrapper borrowing bitmapData.
 ```
 
-Put this in `init()`:
+The short recipes assume the lifecycle shown in `FontExample`: create `batch = new TextureBatch(1024)` and load the font in `init`; in `render`, clear the window, call `batch.begin()`, draw, then call `batch.end()`; dispose after the final drawing has ended. Start with the application in [Getting Started](Getting-Started). For the UI recipe, `ui` is the initialized `UIRoot` from [Your first screen](UI#your-first-screen).
 
+<!-- snippet:load -->
 ```java
-bitmapData = FontData.load("assets/fonts/ABeeZee-Regular.ttf", 32, 32, 95);
+AdaptiveFontData data = AdaptiveFontData.load("assets/fonts/ABeeZee-Regular.ttf");
+font = data.asFont();
+font.setSize(24);
+```
+
+There is no font-size argument in `AdaptiveFontData` or `AdaptiveFontParameters`. `setSize` changes the default drawing and measuring size; its initial value is 16. Explicit-size calls remain independent of that default. Units are logical units per em, not the visible glyph's exact height.
+
+Inside an active `TextureBatch`, draw text at a baseline position:
+
+<!-- snippet:draw -->
+```java
+font.draw(batch, "Small label", 24, 80, 16, Color.WHITE);
+font.draw(batch, "Large heading", 24, 200, 96, Color.WHITE);
+font.draw(batch, "Default size", 24, 260, Color.WHITE);
+```
+
+End the batch normally after drawing. The font cooperates with the standard batch, including consecutive sprite and text draws. Avoid loading a font or creating a new rendering font every frame.
+
+## Hinting and rotation
+
+Hinting affects small-text coverage. `NORMAL` is the default; `LIGHT`, `AUTO` and `NONE` are also available. All retain grayscale antialiasing. Changing hinting does not change text advances or invalidate retained layouts.
+
+<!-- snippet:hinting -->
+```java
+font.setHinting(FontHinting.LIGHT);
+font.setSize(20);
+```
+
+The rotated overload takes radians and chooses scalable rendering automatically:
+
+<!-- snippet:rotate -->
+```java
+font.draw(batch, "Rotated text", 360, 320, 40, 0.12f, Color.WHITE);
+```
+
+Glyph preparation runs in the background. A new character, size or hinting mode can initially display a provisional image, then sharpen as prepared images are uploaded during drawing. Continue rendering normally; do not sleep on the render thread. The prewarm range is a preparation request, not a restriction on characters that can be drawn. The selected font must still contain the characters you need; a single font is not a universal fallback collection.
+
+## Measure and center text
+
+Measure with the same size you draw. The height is the line-box height; width is the advance width. These are layout measurements, not a tight outline bounding box.
+
+<!-- snippet:measure -->
+```java
+float size = 32;
+String text = "Inventory";
+float x = (800 - font.getWidth(text, size)) * 0.5f;
+font.draw(batch, text, x, 300, size, Color.WHITE);
+```
+
+`ascent()`, `descent()` and `lineHeight()` are normalized font metrics; multiply by the logical size when positioning lines. Newlines are supported in drawing and layout. These font calls do not automatically wrap a paragraph to a width; supply line breaks or let your UI layout handle wrapping.
+
+<!-- snippet:multiline -->
+```java
+font.draw(batch, "Inventory\nEquipment", 24, 500, 24, Color.WHITE);
+```
+
+## Reuse a text layout
+
+Use `TextRun` when a label stays unchanged across frames. It borrows its font and owns no graphics resources. Create it once, then draw it inside an active batch:
+
+<!-- snippet:run -->
+```java
+run = font.createRun("Inventory", 32);
+```
+
+<!-- snippet:runDraw -->
+```java
+run.draw(batch, 24, 360, Color.WHITE);
+```
+
+Rebuild only when the content or size changes:
+
+<!-- snippet:rebuild -->
+```java
+run.rebuild("Equipment", 36);
+float width = run.width();
+float height = run.height();
+```
+
+`createRun` gives you an independent retained layout. In contrast, `layout(text, size)` lends a cached layout that may change on the next font operation; do not store or rebuild that borrowed result. Changing the font's default size does not resize an existing run—use `rebuild` for that.
+
+For single-line editing, `caretX`, `hitTest` and `selectionRanges` work with UTF-16 offsets while respecting grapheme boundaries and bidirectional placement. Those editing methods reject multiline layouts. `drawStyled` colors spans of an already shaped layout without breaking ligatures at color boundaries; its end offsets must cover the complete source string.
+
+For example, after rebuilding `run` to `"Equipment"` (nine UTF-16 units), these spans color `Equip` red and `ment` white. Keep the arrays as fields for repeated rendering rather than allocating them every frame:
+
+<!-- snippet:styled -->
+```java
+int[] spanEnds = {5, 9};
+Color[] spanColors = {Color.RED, Color.WHITE};
+run.drawStyled(batch, 24, 400, spanEnds, spanColors, 2);
+```
+
+## Load through Assets
+
+As an alternative to the direct load above, request encoded data and create the rendering font on the graphics thread. Use a unique asset name; the name is the cache key. The following belongs in a scene or application that remains alive until completion; `font` is an owned field, and `failure` is checked before using the result.
+
+<!-- snippet:async -->
+```java
+Assets.loadAsync(AdaptiveFontParameters.fromClasspath("fonts/ABeeZee-Regular.ttf", "ui-font"), AdaptiveFontData.class)
+        .whenComplete((data, failure) -> JGL.runTask(() -> {
+            if (failure != null)
+                throw new IllegalStateException("Unable to load UI font", failure);
+            font = data.asFont();
+            font.setSize(24);
+        }));
+```
+
+`fromPath(path, name)` defers filesystem reading to loading. `fromBytes(bytes, name)` snapshots caller-owned bytes. `fromClasspath(resource, name)` reads the resource immediately when building the request, so constructing that request is not itself asynchronous. Explicit prewarm ranges use overloads ending in `firstChar, count`.
+
+Dispose the rendering font yourself; unloading the encoded asset does not dispose font instances created with `asFont()`. If a scene can close before a request completes, check its disposed state in the posted task before creating or installing a font.
+
+## Change a UI font at runtime
+
+UI font tokens accept `TextFont`. Install your loaded `AdaptiveFont` on the UI theme from the graphics thread:
+
+<!-- snippet:ui -->
+```java
+ui.getTheme().setToken(NanoText.FONT, font);
+ui.getTheme().setToken(NanoText.HEADING_FONT, font);
+ui.getTheme().setToken(NanoText.CODE_FONT, font);
+ui.add(new NanoLabel("Loading...").fontSize(24));
+```
+
+Choose separate fonts for headings or code if desired. Controls select their own logical sizes, so changing `font.setSize` is not a replacement for a control's `fontSize`. Theme and control overrides can select a different font than the default token. Keep replaced fonts alive until queued drawing has finished; dispose them only when no UI still borrows them. The theme does not take ownership of your font.
+
+## Resource lifetime
+
+Create, measure, draw, configure and dispose an `AdaptiveFont` on the thread that created it. Its data may be loaded on a worker. Each `asFont()` call creates an independent native rendering font, so share a rendering instance where appropriate.
+
+After the final batch has ended and the UI no longer references the font:
+
+<!-- snippet:dispose -->
+```java
+font.dispose();
+```
+
+Dispose a `TextureBatch` you created when the application closes. `TextRun` and `AdaptiveFontData` need no explicit disposal.
+
+## Existing bitmap-font code
+
+`FontData`, `FontParameters` and `Font` remain the older fixed-size bitmap API. They are useful for existing code, but enlarging their baked atlas is not equivalent to adaptive rendering. `Font` is not a `TextFont`, so use `AdaptiveFont` for the UI token recipes above.
+
+The bitmap data loader needs a bake size and character range. This creates a `Font` that borrows the data:
+
+<!-- snippet:bitmap -->
+```java
+bitmapData = FontData.load("assets/fonts/ABeeZee-Regular.ttf", 24, 32, 95);
 bitmap = new Font(bitmapData);
-bitmap.setText("Hello, Valthorne!");
-bitmap.setPosition(24f, 80f);
-bitmapBatch = new TextureBatch(1000);
 ```
 
-The load arguments are path, baked pixel height, first character, and character count. This range includes the 95 printable ASCII characters, codes 32–126. Select a contiguous range containing your actual text; characters outside it advance using a fallback but are not replaced with a visible substitute glyph.
+Draw with an active batch:
 
-The path is relative to your launch directory. Data baking is CPU work, while constructing `Font` uploads its atlas and belongs on the OpenGL thread in `init()`. The reusable text assignment builds cached glyph geometry; avoid recreating the font for each label or frame.
-
-Replace the body of `render()` with:
-
+<!-- snippet:bitmapDraw -->
 ```java
-Window.clear(Color.NAVY);
-bitmapBatch.begin();
-bitmap.draw(bitmapBatch);
-bitmapBatch.end();
+bitmap.draw(batch, "Bitmap label", 24, 420, Color.WHITE);
 ```
 
-Keep the skeleton's `Window` and `Color` imports. The text uses the current projection and draws in the same coordinate system as sprites. Apply your [Camera](Camera) and [Viewport](Viewport) before opening the batch. A fixed HUD projection is useful when UI text should stay at the same screen position while the world moves.
+The retained bitmap API also offers `setText`, `setPosition`, `setScale`, `setOutline`, `setShadow` and `setStyler`. Its retained Y anchor differs from adaptive baseline positioning; for a shared baseline, retained bitmap Y is baseline plus `bitmapData.descent()`. Its default bake range does not imply arbitrary Unicode shaping.
 
-Bitmap position Y refers to the first line's lower font-metric anchor, not the baseline. At scale one its baseline is `y - bitmapData.descent()`; descent is normally negative. Newlines move following lines downward. See the baseline section below when mixing renderers.
+**Current bitmap cleanup limitation:** [issue #39](https://github.com/tehnewb/Valthorne/issues/39) tracks an allocator mismatch in `FontData.dispose()`. At this revision, do not call that CPU-data disposal path or use the owning `new Font(path, size)` constructor in this recipe. Dispose the borrowing `Font` to release its GPU texture:
 
-Put this in `dispose()`:
-
+<!-- snippet:bitmapDispose -->
 ```java
-bitmapBatch.dispose();
 bitmap.dispose();
-bitmapData = null;
 ```
 
-`bitmap.dispose()` releases its GPU texture. Dropping the final data references lets the JVM-managed backing buffers become eligible for collection; this does not promise immediate reclamation. Do not separately dispose its borrowed atlas pixels through the incorrect allocator in this release.
+After disposing the borrowing wrapper, drop all references to `bitmapData`. JVM-managed direct font/atlas buffers can then be reclaimed by their cleaners; the workaround avoids unsafe explicit cleanup and does not provide deterministic release. Prefer the adaptive API for new code, whose normal disposal is exercised by this example.
 
-### Change content, tint, and size
+## Migrating older examples
 
-When game state changes, update the retained label:
+Slug has been removed. Replace `SlugFont` and its loading classes with `AdaptiveFontData`, `AdaptiveFontParameters` and `AdaptiveFont`. Set size on the rendering font, not on its loading parameters. Use `TextFont` and `TextRun` when sharing UI rendering or layout code. UI keys are `NanoText.FONT`, `NanoText.HEADING_FONT` and `NanoText.CODE_FONT`.
 
-```java
-bitmap.setText("Score: 120");
-bitmap.setColor(new Color(1f, 0.8f, 0.2f, 1f));
-```
+The adaptive API does not expose every bitmap effect method. Use its draw tint or retained styled spans for coloring; do not paste bitmap `setOutline` or `setShadow` calls onto `AdaptiveFont`.
 
-Text layout rebuilds when content changes; drawing reuses it afterward. Set colors during setup or state changes rather than allocating colors every frame.
-
-To enlarge the existing bitmap text during setup:
-
-```java
-bitmap.setScale(2f, 2f);
-```
-
-The geometry doubles, but the glyph image still comes from the original 32-pixel bake. For consistently large bitmap text, bake the font at the intended size instead. `setWidth`, `setHeight`, and two-argument `setSize` overwrite measured metadata; they do not resize glyph geometry or wrap text.
-
-For a readable HUD label over a varied background, add during setup:
-
-```java
-bitmap.setShadow(2f, -2f, new Color(0f, 0f, 0f, 0.7f));
-bitmap.setOutline(1, new Color(0f, 0f, 0f, 1f));
-```
-
-Shadow and outline submit extra glyph copies, so they cost additional drawing work. Use `disableShadow()` and `disableOutline()` to remove them. `FontStyler` is an optional callback for per-glyph offsets, color, scale, or visibility; configure it once and keep its work cheap if used for animated text.
-
-## Draw curve text with SlugFont
-
-Slug compiles curves and uploads data textures instead of baking a bitmap atlas. This work requires an active OpenGL context. Load once and reuse the font at different sizes.
-
-Add this import, along with `TextureBatch`:
-
-```java
-import valthorne.graphics.font.slug.SlugFont;
-```
-
-Add fields:
-
-```java
-private SlugFont slug; // Application-owned glyph curves and GPU data textures.
-private TextureBatch slugBatch; // Application-owned sprite/text renderer.
-```
-
-Put this in `init()`:
-
-```java
-slug = SlugFont.load("assets/fonts/ABeeZee-Regular.ttf", 32, 95);
-slug.setText("Hello, Valthorne!");
-slug.setSize(32f);
-slug.setPosition(24f, 80f);
-slugBatch = new TextureBatch(1000);
-```
-
-The character-range arguments are first codepoint and count, matching the ASCII selection above. The one-argument loader defaults to that same printable range. Slug's size is **drawing units per em**, not bitmap pixel height. It draws relative to a **baseline** at the supplied Y coordinate.
-
-Replace the body of `render()` with:
-
-```java
-Window.clear(Color.NAVY);
-slugBatch.begin();
-slug.draw(slugBatch);
-slugBatch.end();
-```
-
-The batch manages its curve shader and preserves the order of mixed text/sprite draws. Do not bind a sprite effect shader to draw Slug; its text renderer uses a dedicated curve pipeline. Keep the font alive until queued text has been submitted by `end()` or `flush()`.
-
-Put this in `dispose()`:
-
-```java
-slugBatch.dispose();
-slug.dispose();
-```
-
-The batch owns its glyph rendering resources; the font owns its curve/band textures. Runs and labels borrow the font. Dispose only after all batches using it have finished, then stop drawing through that font.
-
-### Draw another label or change size
-
-Inside an existing batch session, draw an independent label with:
-
-```java
-slug.draw(slugBatch, "Paused", 24f, 140f, 48f, Color.WHITE);
-```
-
-This uses a 48-unit em size and the given baseline without changing retained text or position. The tint is explicit. A `null` tint selects the batch's color; it does not select the font's retained color. To change the convenience label instead, use `setText`, one-argument `setSize`, and `setColor`.
-
-### Reuse a prepared text run
-
-For a stable title or repeated text layout, add `import valthorne.graphics.font.slug.SlugTextRun;` and this field:
-
-```java
-private SlugTextRun title; // Reusable layout borrowing slug.
-```
-
-After loading `slug` in `init()`:
-
-```java
-title = slug.createRun("Inventory", 32f);
-```
-
-Inside the existing batch session:
-
-```java
-title.draw(slugBatch, 24f, 200f, Color.WHITE);
-```
-
-The run stores glyph placement, avoiding repeated layout work while retaining curve rendering. Use `title.rebuild(newText, size)` when its content/size changes. It has no separate GPU disposal method; keep its font alive. Use independent runs for independently retained labels.
-
-## Measure and align text
-
-Widths measure line advances rather than exact ink bounds. Both renderers handle explicit newlines and tabs, and return the widest line for multiline text. Their height measurements are font line boxes, not the visible pixel outline.
-
-For bitmap text centered within a 320-unit-wide area, configure its retained label in setup:
-
-```java
-bitmap.setText("Paused");
-bitmap.setPosition((320f - bitmap.getWidth()) * 0.5f, 80f);
-```
-
-For the Slug alternative:
-
-```java
-slug.setText("Paused");
-slug.setPosition((320f - slug.getWidth()) * 0.5f, 80f);
-```
-
-Measure after selecting the text, scale, or size. For right alignment, subtract the measured width from the intended right edge. Multiline measurement uses the widest line; drawing all lines at one X does not center each individual line. Align lines separately if your layout needs that behavior.
-
-### Align the baseline of both renderers
-
-For scale-one bitmap text and Slug text sharing a baseline at Y=100:
-
-```java
-bitmap.setScale(1f, 1f);
-bitmap.setPosition(24f, 100f + bitmapData.descent());
-slug.setPosition(24f, 100f);
-```
-
-Equal numeric sizes are not equal typographic heights: bitmap loading uses pixel-height metrics, while Slug uses em units. For matching ascender-to-descender height, choose Slug size as `bitmapData.fontSize() / (slug.ascent() - slug.descent())` at bitmap scale one. The comparison image uses that conversion.
-
-## Multiline text and wrapping
-
-Add explicit line breaks when content fits a known layout:
-
-```java
-bitmap.setText("Inventory\nPotions: 3\nGold: 120");
-slug.setText("Inventory\nPotions: 3\nGold: 120");
-```
-
-Each recipe can use its corresponding statement independently. Neither font class automatically wraps to a target width or provides a paragraph-alignment API. Build line breaks in your layout code, measure candidate lines, and reuse the resulting string/run when content changes. For substring measurements, their range overloads avoid allocating temporary substrings.
-
-Tabs use fixed advances rather than a full tab-stop layout system. Missing characters still consume fallback advance, so unexpected gaps may mean your compiled range does not contain the text. Neither path provides complex-script shaping, bidirectional layout, ligatures, or full supplementary-Unicode composition; use these examples for supported simple text and validate your target language/font combination.
-
-The default bitmap font draws baked glyph images, while Slug approximates cubic outlines and evaluates compiled curves. Neither should be assumed pixel-identical to a desktop text renderer. Choose based on your required appearance and size changes, then test the font at the intended resolution.
-
-If text is absent, check the font path, character range, active batch, position/projection, size, alpha, and whether the font has been disposed. Keep baking/curve compilation and text rebuilding out of the frame loop when content is stable. See [Assets](Assets) for packaged font bytes and ownership; the bitmap allocator caveat still applies to generated `FontData` in this release.
-
-## Draw several bitmap labels
-
-For independent labels, use this inside an existing bitmap batch session:
-
-```java
-bitmap.draw(bitmapBatch, "Lives: 3", 24f, 200f, Color.WHITE);
-```
-
-This draws that string at the supplied position without changing retained text or position. It uses the font's current scale and optional styling. Use the cached `setText`/`draw(batch)` path for a stable label drawn repeatedly; use independent Font instances sharing the same `FontData` if each label needs its own retained layout. Each instance owns its GPU atlas and needs its own `dispose()`.
-
-## Highlight a prefix with FontStyler
-
-Configure a cheap per-glyph callback once in `init()`, after creating `bitmap`:
-
-```java
-bitmap.disableShadow();
-bitmap.disableOutline();
-bitmap.setStyler((style, context) -> {
-    if (context.charIndex() < 5)
-        style.setColor(1f, 0.8f, 0.2f, 1f);
-});
-```
-
-This highlights the first five UTF-16 character positions in gold and keeps later glyphs in the normal font color. It changes appearance during drawing without rebuilding layout. The context also distinguishes drawable glyph and line indices. The same callback runs for extra shadow/outline passes, so this small color example disables those passes; otherwise a color override can recolor them too. Call `clearStyler()` when the highlight is no longer wanted.
-
-Source packages: [bitmap fonts](https://github.com/tehnewb/Valthorne/tree/main/src/main/java/valthorne/graphics/font) and [Slug fonts](https://github.com/tehnewb/Valthorne/tree/main/src/main/java/valthorne/graphics/font/slug). These links show the current repository; this page tracks the current project version. Automatic version synchronization does not rerun the examples.
+Source: [adaptive font API](https://github.com/tehnewb/Valthorne/tree/06a4adffe334ebe25f881201b4e45659054d4b0b/src/main/java/valthorne/graphics/font/adaptive), [shared text API](https://github.com/tehnewb/Valthorne/tree/06a4adffe334ebe25f881201b4e45659054d4b0b/src/main/java/valthorne/graphics/font).
 
 [← Maps](Maps) · [Animation →](Animation)
