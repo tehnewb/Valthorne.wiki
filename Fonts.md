@@ -2,7 +2,7 @@
 
 Use `AdaptiveFont` for new UI and game text. One loaded font handles small labels, large headings, zooming and rotation. HarfBuzz shapes the text; the renderer selects hinted FreeType coverage for axis-aligned text up to 48 physical pixels per em and MSDF for larger or transformed text. You do not need to switch font objects when the text changes size.
 
-These examples were checked against [source revision 06a4adf](https://github.com/tehnewb/Valthorne/tree/06a4adffe334ebe25f881201b4e45659054d4b0b), version **1.4.2.0**, using Java 25. That version was not yet available on Maven Central on October 24, 2026, so the download includes the exact source used to build and test the examples.
+These examples were checked against [source revision 06a4adf](https://github.com/tehnewb/Valthorne/tree/06a4adffe334ebe25f881201b4e45659054d4b0b), version **1.4.3.0**, using Java 25. That version was not yet available on Maven Central on October 24, 2026, so the download includes the exact source used to build and test the examples.
 
 ## Run the example
 

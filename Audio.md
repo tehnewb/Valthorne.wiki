@@ -1,6 +1,6 @@
 [← Viewport](Viewport) · [Tick →](Tick)
 
-Use `Audio` to play effects and music. `SoundData` holds loaded content; `SoundPlayer` owns one playback voice. These examples target **1.4.2.0** and extend the [Getting Started](Getting-Started) application.
+Use `Audio` to play effects and music. `SoundData` holds loaded content; `SoundPlayer` owns one playback voice. These examples target **1.4.3.0** and extend the [Getting Started](Getting-Started) application.
 
 ## Load and play a sound
 

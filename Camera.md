@@ -1,6 +1,6 @@
 [← Assets](Assets) · [Viewport →](Viewport)
 
-A camera selects which part of the world you see. A viewport selects where and how that view fits the window. These **1.4.2.0** snippets use the [Getting Started](Getting-Started) application with the fixed-world setup from [Viewport](Viewport).
+A camera selects which part of the world you see. A viewport selects where and how that view fits the window. These **1.4.3.0** snippets use the [Getting Started](Getting-Started) application with the fixed-world setup from [Viewport](Viewport).
 
 ## Follow a player
 
