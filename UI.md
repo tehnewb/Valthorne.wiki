@@ -8,7 +8,7 @@ Build a screen once in `init()`, update it each frame, and let `UIRoot` draw it.
 
 [Download the runnable UI examples](https://raw.githubusercontent.com/wiki/tehnewb/Valthorne/examples/valthorne-ui-examples.zip). The project includes these two screens and a browsable gallery covering all 65 public concrete UI nodes. Each gallery example has its own small construction recipe so you can copy the control you need.
 
-The examples use Java 25 and the published `io.github.tehnewb:Valthorne:1.4.1.0` dependency. See the download's README for launch instructions.
+The examples use Java 25 and the published `io.github.tehnewb:Valthorne:1.4.2.0` dependency. See the download's README for launch instructions.
 
 ## Your first screen
 
