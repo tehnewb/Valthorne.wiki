@@ -1,7 +1,7 @@
 [← UI](UI) · [StateMachine →](StateMachine)
 Use `PropertySet` for named settings or metadata that can contain different value types. A `PropertyValue` wraps each value and provides convenient conversions. For frequently used game state, read settings once into ordinary fields instead of looking them up every frame.
 
-These examples use Java 25 and the published `io.github.tehnewb:Valthorne:1.4.5.0` dependency. The five package types are `PropertySet`, `PropertyValue`, `PropertyTextOptions`, `PropertySetIO`, and `PropertySetTextIO`.
+These examples use Java 25 and the published `io.github.tehnewb:Valthorne:1.5.0.0` dependency. The five package types are `PropertySet`, `PropertyValue`, `PropertyTextOptions`, `PropertySetIO`, and `PropertySetTextIO`.
 
 ## Start with game settings
 

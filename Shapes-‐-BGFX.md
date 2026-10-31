@@ -2,7 +2,7 @@
 
 Valthorne's `BgfxShapeRenderer` draws solid-color shapes through bgfx while sharing the OpenGL context created by `JGL`. Use it when you want this shape-rendering path; ordinary sprites and text still use their existing renderers.
 
-These examples were compiled and run against published **1.4.5.0** and extend `MyGame` from [Getting Started](Getting-Started#3-create-the-application). The integration selects **OpenGL** internally. It does not offer a switch to Vulkan, DirectX, or Metal. Windows, macOS, and Linux/X11 have native-context integration; Linux/Wayland is rejected. A graphics device with instancing support is required. The example below was verified on Windows.
+These examples were compiled and run against published **1.5.0.0** and extend `MyGame` from [Getting Started](Getting-Started#3-create-the-application). The integration selects **OpenGL** internally. It does not offer a switch to Vulkan, DirectX, or Metal. Windows, macOS, and Linux/X11 have native-context integration; Linux/Wayland is rejected. A graphics device with instancing support is required. The example below was verified on Windows.
 
 ## Draw two shapes
 
