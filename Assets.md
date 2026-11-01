@@ -175,20 +175,139 @@ Use the same key deliberately when consumers should share one decoded result. Th
 
 Requests sharing a key must also agree on result type; specifying another class does not convert the cached object. Loaded data and registered runtime objects use the same namespace, so use separate names such as `logo` and `texture:logo`.
 
-## Show batch progress
+## Show a loading screen
 
-In `init`, prepare your loading-screen batch:
+`Assets.getProgress()` measures **prepared data loads**, not every operation in the cache:
+
+| Operation | Included in progress? |
+| --- | --- |
+| `prepare(...)` followed by `load()` | Yes |
+| Direct `loadAsync(...)` calls | No |
+| Uploading pixels with `asTexture()` | No |
+| Registering a runtime resource with `put(...)` | No |
+| Constructing a theme or directly loading a font | No |
+
+With no prepared requests, progress is `1`. A failed request does not count as successful completion, so the bar can remain below 100% even after loading has ended. Use the **future returned by `Assets.load()`** to detect success or failure. `Assets.isFinished()` only checks the prepared queue and counters; it does not establish that runtime textures or the next screen are ready.
+
+### A small loading screen
+
+This is an alternative to the earlier single-image example. Start with the application from [Getting Started](Getting-Started), and supply `assets/logo.png` and `assets/background.png`. It shows a real UI progress bar without needing to load another image for the bar. See [UI](UI) for styling it.
+
+Add these imports:
 
 ```java
-Assets.resetProgress();
-Assets.prepare(TextureParameters.fromPath("assets/logo.png", "logo"));
-Assets.prepare(TextureParameters.fromPath("assets/background.png", "background"));
-CompletableFuture<Void> batchLoading = Assets.load();
+import valthorne.Window;
+import valthorne.asset.Assets;
+import valthorne.graphics.Color;
+import valthorne.graphics.texture.TextureParameters;
+import valthorne.ui.UIRoot;
+import valthorne.ui.nodes.nano.NanoLabel;
+import valthorne.ui.nodes.nano.NanoProgressBar;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 ```
 
-Store `batchLoading` in a field if `update` must observe completion. Draw `Assets.getProgress()` as a 0–1 progress value, then handle `batchLoading.join()` only once it is done. After successful completion, `Assets.get("logo", TextureData.class)` reads the cached result. Progress does not reliably describe every failure/reset case ([#17](https://github.com/tehnewb/Valthorne/issues/17)). Prepared requests use the same key-based cache reuse as direct requests. Do not reset progress or start another prepared batch while one is active.
+Keep the loading state in fields:
 
-For several independent direct requests, combine their futures with `CompletableFuture.allOf(first, second)`. This retains cache reuse without pretending direct requests form a prepared progress batch.
+```java
+private UIRoot loadingUI; // Owns the loading-screen controls.
+private NanoProgressBar progressBar; // Displays Assets' prepared-load progress.
+private NanoLabel loadingStatus; // Shows success or failure without hiding the screen.
+private CompletableFuture<Void> batchLoading; // Observed once after the batch settles.
+private boolean dataReady; // True only after successful decoding; GPU upload is separate.
+```
+
+In `init()`:
+
+```java
+loadingUI = new UIRoot();
+loadingStatus = new NanoLabel("Loading assets...");
+loadingStatus.getLayout()
+        .absolute()
+        .left(24)
+        .top(24)
+        .width(420)
+        .height(32);
+progressBar = new NanoProgressBar(0f, 1f)
+        .displayPercentage(true)
+        .animationDuration(0f);
+progressBar.getLayout()
+        .absolute()
+        .left(24)
+        .top(64)
+        .width(320)
+        .height(24);
+loadingUI.add(loadingStatus);
+loadingUI.add(progressBar);
+
+Assets.resetProgress();
+Assets.prepare(TextureParameters.fromPath("assets/logo.png", "loading:logo"));
+Assets.prepare(TextureParameters.fromPath("assets/background.png", "loading:background"));
+batchLoading = Assets.load();
+```
+
+In `update(float delta)`:
+
+```java
+progressBar.progress(Assets.getProgress());
+if (batchLoading != null && batchLoading.isDone()) {
+    CompletableFuture<Void> finished = batchLoading;
+    batchLoading = null;
+    try {
+        finished.join();
+        dataReady = true;
+        loadingStatus.text("Assets loaded. Ready to upload textures.");
+    } catch (CompletionException | CancellationException failure) {
+        dataReady = false;
+        loadingStatus.text("Loading failed. Check the asset files.");
+        failure.printStackTrace();
+    }
+}
+loadingUI.update(delta);
+```
+
+The `isDone()` check prevents `join()` from blocking normal updates. Clearing the observed future before handling its result prevents the same failure from being processed every frame. Keep the failure message visible rather than switching into a partially loaded game. The logged exception retains the underlying cause.
+
+In `render()`:
+
+```java
+Window.clear(Color.NAVY);
+loadingUI.draw();
+```
+
+In `dispose()`, after the screen stops drawing:
+
+```java
+try {
+    if (loadingUI != null) loadingUI.dispose();
+} finally {
+    try {
+        Assets.unload("loading:background");
+    } finally {
+        Assets.unload("loading:logo");
+        batchLoading = null;
+    }
+}
+```
+
+These keys belong to this standalone screen. In a real loading-to-game transition, retain assets the next screen still borrows and move their cleanup to the application owner. Unloading an unfinished request cancels its cache entry; late loaded data is cleaned up on the worker.
+
+### Finish uploads before entering the game
+
+`dataReady` means the requested **decoded data** is available. Use the earlier [runtime texture recipe](#store-an-uploaded-texture-for-shared-use) on the graphics thread to upload and register it once, using `loading:logo` for the source and a distinct runtime key such as `texture:logo`. Only enter the next screen after all required uploads and setup succeed. A 100% loading bar alone is not that readiness check.
+
+The example intentionally remains on its loading screen; it does not invent a game scene or upload assets that it never draws. Do not perform uploads every frame while `dataReady` is true—use a one-time transition or perform them in the successful completion branch.
+
+### Batches, cached results, and retries
+
+Prepare each intended request once. Already cached successful results can finish immediately, so small batches may jump straight to 100%; do not add artificial waiting. Progress counts requests equally, not bytes or estimated loading time.
+
+Only one coordinated prepared batch should own these global counters at a time. `resetProgress()` resets counters, not cached assets or pending work. Do not reset it while an older batch can still complete, and do not start competing batches from separate screens.
+
+On failure, the aggregate future completes exceptionally once its component futures settle. Successful assets can remain cached. To retry after fixing the source, unload failed entries, reset progress after the previous batch settles, then prepare and load the intended requests again. Trigger this from an explicit retry action, not every update.
+
+Direct requests can still be combined with `CompletableFuture.allOf(first, second)` for readiness, but they do not become an Assets progress batch. Include a font in the prepared batch only if it needs loading through Assets; theme construction and runtime `asFont()` remain outside the percentage.
 
 ## Retry or limit one screen's wait
 
