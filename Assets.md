@@ -1,6 +1,6 @@
 [← Mouse and Keyboard](Mouse-and-Keyboard) · [Camera →](Camera)
 
-`Assets` loads data on workers and caches it by a request key. Start with a built-in loader; most games do not need a custom loader. These examples target **1.5.0.1** and extend the [Getting Started](Getting-Started) application.
+`Assets` loads data on workers and can also own runtime resources you create, such as uploaded textures. Both are retrieved by a shared key. Start with a built-in loader; most games do not need a custom loader. These examples target **1.5.0.1** and extend the [Getting Started](Getting-Started) application.
 
 ## Load a built-in asset
 
@@ -57,23 +57,100 @@ Until `logo` exists, keep drawing a loading screen or background. Create the bat
 
 ## Release the right resources
 
-The application owns `logo` and `batch`. The cache owns their decoded `TextureData`. For this small local-file example, settle any outstanding decode before unloading; put this in `dispose`:
+In the example above, the application owns `logo` and `batch`; Assets owns the decoded `TextureData`. Stop drawing before cleanup. In `dispose`:
 
 ```java
 try {
-    if (loading != null) loading.join();
-} catch (CompletionException | CancellationException failure) {
-    System.err.println("Decode ended during shutdown: " + failure);
-} finally {
     if (logo != null) logo.dispose();
-    batch.dispose();
+} finally {
+    try {
+        if (batch != null) batch.dispose();
+    } finally {
+        Assets.unload("logo");
+        loading = null;
+    }
+}
+```
+
+Unloading an unfinished request cancels its cached future. If its loader later produces data, Assets releases that result on the worker thread. There is no need to block shutdown with `loading.join()`. Custom loaders must therefore return data whose late cleanup is valid on their worker; create graphics resources separately on the graphics thread.
+
+The runtime-cache recipe below transfers the uploaded texture's ownership to Assets instead. Choose one owner: after successful registration, unload the texture through Assets rather than disposing it directly.
+
+Once all application resource owners finish, call `Assets.shutdown()` to stop workers. It does **not** release completed assets or registered runtime resources. Use `Assets.clear()` when the owner of the entire cache intends to release every entry; a departing scene should unload only its own keys. Run GPU cleanup while the graphics context is still available.
+
+## Store an uploaded texture for shared use
+
+The runtime cache lets you upload a texture once and retrieve that same texture wherever it is needed. `Assets.put(key, resource, disposer)` takes ownership **only when registration succeeds**. This API is present in [source revision d3ba6e3](https://github.com/tehnewb/Valthorne/tree/d3ba6e38e04f5df3602c8b13334e3b6057574df6).
+
+### Store once
+
+For a small image loaded directly during `init()`, import `valthorne.graphics.texture.Texture` and use:
+
+```java
+Texture texture = new Texture("assets/logo.png");
+try {
+    Assets.put("texture:logo", texture, Texture::dispose);
+} catch (RuntimeException | Error failure) {
+    texture.dispose();
+    throw failure;
+}
+```
+
+Run this on the graphics thread after the window is initialized. The failure cleanup matters: a duplicate key is rejected, and Assets does not own the newly created texture if registration fails. Do not run this code every frame. A path-loaded texture owns its decoded pixels too, so its registered disposer releases both.
+
+### Use an already loaded image instead
+
+If you use the background-loading example above, replace its `logo = new Texture(loading.join());` line with this block inside the existing `isDone()` check:
+
+```java
+Texture texture = loading.join().asTexture();
+try {
+    logo = Assets.put("texture:logo", texture, Texture::dispose);
+} catch (RuntimeException | Error failure) {
+    texture.dispose();
+    throw failure;
+}
+```
+
+Here the cached `TextureData` remains named `logo`, and the uploaded `Texture` is named `texture:logo`. Both use **one key namespace**: the requested Java class does not create a second slot under the same name. The `logo` field now borrows the registered texture; replace its earlier direct-disposal code with the unload recipe below.
+
+`asTexture()` creates a new GPU texture every time. Call it once when loading finishes, then retrieve the registered texture. The two loading recipes above are alternatives, not consecutive steps.
+
+### Retrieve the same texture
+
+When building a screen or image node:
+
+```java
+Texture sharedLogo = Assets.get("texture:logo", Texture.class);
+```
+
+This returns the registered object, not a copy or another upload. A missing key returns `null`; an entry with an unfinished load can make `get` wait. Retrieve after initialization/loading completes, and keep the borrowed reference for drawing. UI image nodes and other consumers must not dispose it themselves.
+
+### Dispose through the owner
+
+After all consumers stop drawing, unload the runtime texture on the graphics thread. For the background-loading variant, release its cached pixels afterward:
+
+```java
+try {
+    Assets.unload("texture:logo");
+} finally {
     Assets.unload("logo");
 }
 ```
 
-Waiting can delay close. It avoids losing an eventual decoded native allocation: canceling/unloading an unfinished native-producing load is unsafe in this release ([#15](https://github.com/tehnewb/Valthorne/issues/15)). A production streaming loader needs its own late-result ownership policy.
+The direct-path variant only needs `Assets.unload("texture:logo")`. Dispose your separately owned drawing batch as well. `Assets.remove(key)` is an alias for unloading and disposal; it is not an ownership-transfer operation.
 
-Once all application resource owners finish, call `Assets.shutdown()` to stop its shared worker service. Use `Assets.clear()` when the owner of the entire cache intends to release all entries; a departing scene should unload only its own keys. If initialization fails after allocating a batch/texture, release those partial resources before propagating the failure. For cleanup paths where a disposer can throw, use `finally` so later resources are still released.
+For application-wide cleanup, after all screens have finished using cached resources:
+
+```java
+Assets.clear();
+```
+
+`clear()` releases entries in **reverse registration order**, so registering decoded data before dependent runtime resources releases the runtime resources first. Every cleanup is attempted; failures are reported together. This is not reference counting or dependency discovery: do not clear a shared cache while another screen is using it.
+
+`Assets.shutdown()` stops worker loading but leaves completed data and registered resources cached. It does not replace `clear()`. Perform GPU disposal before the graphics context closes. If using `JGL.runTask` to upload after asynchronous loading, check the destination screen's lifetime before creating or registering a late result.
+
+Only register resources you own. Duplicate names and aliases of an already-cached completed object are rejected; `put` does not replace an entry. To replace a texture, first finish its borrowers, unload its key, and then register the replacement.
 
 ## Load packaged resources
 
@@ -96,7 +173,7 @@ TextureParameters flipped = TextureParameters.fromPath("assets/logo.png", "logo-
 
 Use the same key deliberately when consumers should share one decoded result. This is not reference counting: finish all borrowers before unloading. A GPU texture constructed from cached pixels borrows them; do not dispose those pixels while the cache or another texture still uses them.
 
-Requests sharing a key must also agree on result type; cache hits do not revalidate the requested type ([#16](https://github.com/tehnewb/Valthorne/issues/16)). Prepared batch completion also requests process-wide GC in this release ([#18](https://github.com/tehnewb/Valthorne/issues/18)), so keep loading batches outside gameplay hot paths.
+Requests sharing a key must also agree on result type; specifying another class does not convert the cached object. Loaded data and registered runtime objects use the same namespace, so use separate names such as `logo` and `texture:logo`.
 
 ## Show batch progress
 
@@ -109,7 +186,7 @@ Assets.prepare(TextureParameters.fromPath("assets/background.png", "background")
 CompletableFuture<Void> batchLoading = Assets.load();
 ```
 
-Store `batchLoading` in a field if `update` must observe completion. Draw `Assets.getProgress()` as a 0–1 progress value, then handle `batchLoading.join()` only once it is done. After successful completion, `Assets.get("logo", TextureData.class)` reads the cached result. Progress does not reliably describe every failure/reset case ([#17](https://github.com/tehnewb/Valthorne/issues/17)). Use fresh unique keys for a prepared batch: this release can overwrite existing cached requests rather than deduplicate them ([#14](https://github.com/tehnewb/Valthorne/issues/14)). Do not reset progress or start another prepared batch while one is active.
+Store `batchLoading` in a field if `update` must observe completion. Draw `Assets.getProgress()` as a 0–1 progress value, then handle `batchLoading.join()` only once it is done. After successful completion, `Assets.get("logo", TextureData.class)` reads the cached result. Progress does not reliably describe every failure/reset case ([#17](https://github.com/tehnewb/Valthorne/issues/17)). Prepared requests use the same key-based cache reuse as direct requests. Do not reset progress or start another prepared batch while one is active.
 
 For several independent direct requests, combine their futures with `CompletableFuture.allOf(first, second)`. This retains cache reuse without pretending direct requests form a prepared progress batch.
 
@@ -124,7 +201,7 @@ CompletableFuture<TextureData> screenWait = loading.copy()
         .orTimeout(2, TimeUnit.SECONDS);
 ```
 
-Do not put a timeout directly on the shared cached future. A timeout limits waiting; it does not guarantee cancellation or immediate release of the underlying work. See the pending-native-load caveat above.
+Do not put a timeout directly on the shared cached future. A timeout limits waiting; it does not guarantee cancellation or immediate release of the underlying work. Unloading is a separate, shared ownership operation; do not unload a resource merely because one borrower stopped waiting.
 
 If you already have a completed result on a worker, use `JGL.runTask` for a short application-thread action and an application-lifetime gate for late delivery. Polling the owned future in `update` is often the simpler choice.
 
