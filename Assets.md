@@ -1,6 +1,6 @@
 [← Mouse and Keyboard](Mouse-and-Keyboard) · [Camera →](Camera)
 
-`Assets` loads data on workers and can also own runtime resources you create, such as uploaded textures. Both are retrieved by a shared key. Start with a built-in loader; most games do not need a custom loader. These examples target **1.5.0.2** and extend the [Getting Started](Getting-Started) application.
+`Assets` loads data on workers and can also own runtime resources you create, such as uploaded textures. Both are retrieved by a shared key. Start with a built-in loader; most games do not need a custom loader. These examples target **1.5.0.3** and extend the [Getting Started](Getting-Started) application.
 
 ## Load a built-in asset
 
