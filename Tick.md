@@ -1,6 +1,6 @@
 [← Audio](Audio) · [Textures and Sprites →](Textures-and-Sprites)
 
-`Tick` runs an action after accumulated update time reaches an interval. Use it for periodic rewards, cooldowns, delayed messages, or small timed sequences. These examples target **1.5.0.0** and extend the [Getting Started](Getting-Started) application.
+`Tick` runs an action after accumulated update time reaches an interval. Use it for periodic rewards, cooldowns, delayed messages, or small timed sequences. These examples target **1.5.0.1** and extend the [Getting Started](Getting-Started) application.
 
 Ticks have no background thread or wall clock. Your application must call `update(delta)`; JGL does not automatically update them. Time values use seconds unless the fluent schedule explicitly selects another unit.
 
