@@ -1,6 +1,6 @@
 [← Mouse and Keyboard](Mouse-and-Keyboard) · [Camera →](Camera)
 
-`Assets` loads data on workers and can also own runtime resources you create, such as uploaded textures. Both are retrieved by a shared key. Start with a built-in loader; most games do not need a custom loader. These examples target **1.6.1.0** and extend the [Getting Started](Getting-Started) application.
+`Assets` loads data on workers and can also own runtime resources you create, such as uploaded textures. Both are retrieved by a shared key. Start with a built-in loader; most games do not need a custom loader. These examples extend the [Getting Started](Getting-Started) application.
 
 ## Load a built-in asset
 
@@ -72,7 +72,7 @@ try {
 }
 ```
 
-Unloading an unfinished request cancels its cached future. If its loader later produces data, Assets releases that result on the worker thread. There is no need to block shutdown with `loading.join()`. Custom loaders must therefore return data whose late cleanup is valid on their worker; create graphics resources separately on the graphics thread.
+Unloading an unfinished request cancels its cached future. If its loader later produces data, Assets releases that result on the worker thread. There is no need to block shutdown with `loading.join()`. Ordinary custom loaders must return data whose late cleanup is valid on their worker. The built-in finished-texture workflow below schedules GPU construction separately on the render loop.
 
 The runtime-cache recipe below transfers the uploaded texture's ownership to Assets instead. Choose one owner: after successful registration, unload the texture through Assets rather than disposing it directly.
 
@@ -162,6 +162,90 @@ loading = Assets.loadAsync(TextureParameters.fromClasspath("images/logo.png", "l
 
 Put the PNG at `src/main/resources/images/logo.png`. Classpath parameter factories read encoded bytes immediately; subsequent decoding happens on the asset worker. Filesystem paths instead refer to the process working directory. If the classpath read itself must be deferred, use a custom parameter/loader that stores the resource name and reads it inside `load`.
 
+## Load a finished texture directly
+
+Use this alternative when you want Assets to decode, upload, cache, and own the texture. The existing `TextureLoader` supports both outputs; no extra registration is needed.
+
+**Availability:** these APIs were merged in [PR #125](https://github.com/tehnewb/Valthorne/pull/125) on November 11, 2026. These examples were checked against [f912731](https://github.com/tehnewb/Valthorne/tree/f91273105709c2e4360217fb8693e7a8ab42a296). At that check, the latest published GitHub release was [1.6.0.0](https://github.com/tehnewb/Valthorne/releases/tag/1.6.0.0), which predates the merge. Use a build containing this change; the repository's version label alone does not establish availability.
+
+### Choose pixels or a finished texture
+
+Put the PNG at `src/main/resources/images/logo.png`. Use the earlier imports for `Assets`, `TextureParameters`, `TextureData`, `Texture`, and `CompletableFuture`. To retain both outputs, use distinct keys:
+
+```java
+CompletableFuture<TextureData> pixels = Assets.loadAsync(TextureParameters.fromClasspath("images/logo.png", "logo:data"), TextureData.class);
+CompletableFuture<Texture> texture = Assets.loadAsync(TextureParameters.fromClasspath("images/logo.png", "logo:texture"), Texture.class);
+```
+
+The first request completes after worker decoding. The second decodes on a worker, then uploads on the **active render thread before its future completes**. That texture owns its decoded pixels too. These are independent loads; request only the output you need.
+
+Start finished-texture requests while JGL's rendering loop is active. A missing/stopped loop or failed upload is reported through the future. The classpath factory reads encoded bytes immediately and can throw before returning a future; handle that setup failure through your application's initialization error handling.
+
+### Keep rendering while it loads
+
+This is a separate alternative to the manual-upload example. Add these fields:
+
+```java
+private CompletableFuture<Texture> textureLoading; // Observed once when decoding and upload settle.
+private Texture cachedLogo; // Borrowed from Assets; never disposed directly here.
+```
+
+In `init()`:
+
+```java
+textureLoading = Assets.loadAsync(TextureParameters.fromClasspath("images/logo.png", "logo:texture"), Texture.class);
+```
+
+In `update(float delta)`, using the earlier `CompletionException` and `CancellationException` imports:
+
+```java
+if (textureLoading != null && textureLoading.isDone()) {
+    CompletableFuture<Texture> finished = textureLoading;
+    textureLoading = null;
+    try {
+        cachedLogo = finished.join();
+    } catch (CompletionException | CancellationException failure) {
+        failure.printStackTrace();
+    }
+}
+```
+
+Keep drawing your loading screen until `cachedLogo` exists; on failure, show an error or offer an explicit retry. Clearing the observed future prevents repeated error handling every frame. Draw `cachedLogo` using your existing batch once available.
+
+**Do not join a pending texture future on the render loop.** Its upload needs that loop to keep running. `Assets.get(...)` can also wait on an unfinished entry. Poll the future first, then inspect its result for errors.
+
+### Check readiness without waiting
+
+Elsewhere on the same graphics owner thread, with cache removal coordinated by the application:
+
+```java
+if (Assets.isLoaded("logo:texture")) {
+    Texture sharedLogo = Assets.get("logo:texture", Texture.class);
+}
+```
+
+`isLoaded` is nonblocking: missing, pending, failed, and cancelled entries return false. A finished texture becomes ready only after upload. This does not explain *why* loading failed; retain and inspect the returned future. It is not a lock against another thread unloading the key.
+
+### Share a compatible request
+
+```java
+CompletableFuture<Texture> sameTexture = Assets.loadAsync(TextureParameters.fromClasspath("images/logo.png", "logo:texture"), Texture.class);
+```
+
+Compatible same-key requests reuse the cached load and object, including while loading; they do not upload again. Changing the path under that key does not replace it. Requesting `TextureData.class` under a key holding a `Texture` does not convert it: the incompatible request fails. Use distinct keys when retaining both outputs.
+
+### Release through Assets
+
+After all borrowers stop drawing, on the graphics owner thread while its context remains valid:
+
+```java
+Assets.unload("logo:texture");
+cachedLogo = null;
+textureLoading = null;
+```
+
+Assets releases the finished texture and its owned decoded pixels. Do not also call `cachedLogo.dispose()` or register it again with `put`. If you separately requested `logo:data`, unload that key when its borrowers finish too. Unload a failed entry before requesting it again to retry.
+
 ## Choose names that identify content
 
 Built-in parameters commonly use **name only** as the cache key. Different paths or options with the same name can return the same cached result. Choose distinct keys for variants:
@@ -173,7 +257,7 @@ TextureParameters flipped = TextureParameters.fromPath("assets/logo.png", "logo-
 
 Use the same key deliberately when consumers should share one decoded result. This is not reference counting: finish all borrowers before unloading. A GPU texture constructed from cached pixels borrows them; do not dispose those pixels while the cache or another texture still uses them.
 
-Requests sharing a key must also agree on result type; specifying another class does not convert the cached object. Loaded data and registered runtime objects use the same namespace, so use separate names such as `logo` and `texture:logo`.
+Requests sharing a key must request compatible result types; specifying another class does not convert the cached object. Loaded data and registered runtime objects use the same namespace, so use separate names such as `logo` and `texture:logo`.
 
 ## Show a loading screen
 
@@ -302,6 +386,8 @@ The example intentionally remains on its loading screen; it does not invent a ga
 ### Batches, cached results, and retries
 
 Prepare each intended request once. Already cached successful results can finish immediately, so small batches may jump straight to 100%; do not add artificial waiting. Progress counts requests equally, not bytes or estimated loading time.
+
+A fresh `prepare(...)` / `load()` batch requests decoded data, not finished textures. Direct finished-texture requests do not contribute to this percentage. Keep their futures as separate readiness gates when using both workflows, and use distinct keys for prepared data and finished textures.
 
 Only one coordinated prepared batch should own these global counters at a time. `resetProgress()` resets counters, not cached assets or pending work. Do not reset it while an older batch can still complete, and do not start competing batches from separate screens.
 

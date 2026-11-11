@@ -61,6 +61,10 @@ playerTexture.dispose();
 
 Dispose your resources while the OpenGL context still exists. The application callback supplies that lifetime. The sprite releases its own references; this borrowing constructor leaves texture disposal to your application. Releasing the batch does not release the textures you draw with it.
 
+## Load textures without blocking the render loop
+
+The [Assets finished-texture example](Assets#load-a-finished-texture-directly) shows worker decoding followed by upload on the active render thread, with availability notes, readiness checks, and failure handling. When Assets owns the texture, your sprite borrows it: after consumers stop drawing, unload its key on the graphics owner thread instead of calling `playerTexture.dispose()`.
+
 ## Draw an image without a sprite
 
 When you only need an image at a rectangle, replace `player.draw(batch)` inside the existing drawing session with:
